@@ -1,9 +1,16 @@
 import { ChevronDown, ChevronRight, MoreVertical, ThumbsDown, ThumbsUp } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { useInitials } from '@/hooks/use-initials';
-import { usePage } from '@inertiajs/react';
+import { usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
+import { CommentForm } from './CommentForm';
 
 type User = {
   id: number;
@@ -18,13 +25,15 @@ type Comment = {
   created_at: string;
   parent_id: number | null;
   user: User;
+  likes_count: number;
+  is_liked: boolean;
   replies: Comment[];
 };
 
 type Props = {
   comments: Comment[];
   depth?: number;
-  threadId: number;
+  threadSlug: string;
   formatDate: (value: string) => string;
   relativeTime: (value: string) => string;
 };
@@ -39,14 +48,16 @@ const AVATAR_TONES = [
 ];
 
 export function CommentTree({
-  comments,
+  comments: initialComments,
   depth = 0,
-  threadId,
+  threadSlug,
   formatDate,
   relativeTime,
 }: Props) {
+  const [comments, setComments] = useState(initialComments);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
+  const [replyingTo, setReplyingTo] = useState<number | null>(null);
+  const { auth, csrf_token } = usePage<{ auth: { user: { id: number; name: string } | null }, csrf_token: string }>().props;
   const getInitials = useInitials();
 
   const toggleExpand = (commentId: number) => {
@@ -59,6 +70,88 @@ export function CommentTree({
       }
       return next;
     });
+  };
+
+  const handleDelete = (commentId: number) => {
+    if (confirm('Apakah Anda yakin ingin menghapus komentar ini?')) {
+      router.delete(`/comments/${commentId}`, {
+        preserveScroll: true,
+      });
+    }
+  };
+
+  const toggleLike = async (commentId: number) => {
+    if (!auth?.user || !csrf_token) return;
+
+    const updateComment = (comments: Comment[]): Comment[] => {
+      return comments.map(c => {
+        if (c.id === commentId) {
+          return {
+            ...c,
+            is_liked: !c.is_liked,
+            likes_count: c.is_liked ? c.likes_count - 1 : c.likes_count + 1,
+          };
+        }
+        if (c.replies.length > 0) {
+          return { ...c, replies: updateComment(c.replies) };
+        }
+        return c;
+      });
+    };
+
+    // Optimistic update
+    setComments(prev => updateComment(prev));
+
+    const comment = comments.find(c => c.id === commentId);
+    if (!comment) return;
+
+    const method = comment.is_liked ? 'DELETE' : 'POST';
+    try {
+      const res = await fetch(`/comments/${commentId}/like`, {
+        method,
+        headers: {
+          'X-CSRF-TOKEN': csrf_token,
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      // Update with server response
+      setComments(prev => prev.map(c => {
+        if (c.id === commentId) {
+          return { ...c, is_liked: data.liked, likes_count: data.likes_count };
+        }
+        return c;
+      }));
+    } catch (e) {
+      console.error('Like comment error', e);
+      // Revert on error
+      setComments(prev => updateComment(prev));
+    }
+  };
+
+  const handleReport = async (commentId: number) => {
+    if (!auth?.user || !csrf_token) return;
+    
+    if (confirm('Apakah Anda yakin ingin melaporkan komentar ini?')) {
+      try {
+        const res = await fetch(`/comments/${commentId}/report`, {
+          method: 'POST',
+          headers: {
+            'X-CSRF-TOKEN': csrf_token,
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        alert('Komentar telah dilaporkan.');
+      } catch (e) {
+        console.error('Report error', e);
+        alert('Gagal melaporkan komentar.');
+      }
+    }
   };
 
   const hasReplies = (comment: Comment) => comment.replies.length > 0;
@@ -123,9 +216,17 @@ export function CommentTree({
                   </div>
 
                   <div className="flex items-center gap-3 pt-1">
-                    <button className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs transition-colors">
+                    <button
+                      onClick={() => toggleLike(comment.id)}
+                      disabled={!auth?.user}
+                      className={`text-xs inline-flex items-center gap-1 transition-colors ${
+                        comment.is_liked
+                          ? 'text-primary font-medium'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
                       <ThumbsUp className="size-3.5" />
-                      <span>0</span>
+                      <span>{comment.likes_count}</span>
                     </button>
 
                     <button className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs transition-colors">
@@ -133,15 +234,49 @@ export function CommentTree({
                     </button>
 
                     {showReplyButton && (
-                      <button className="text-muted-foreground hover:text-foreground text-xs transition-colors">
-                        Balas
+                      <button
+                        onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}
+                        className="text-muted-foreground hover:text-foreground text-xs transition-colors"
+                      >
+                        {replyingTo === comment.id ? 'Batal' : 'Balas'}
                       </button>
                     )}
 
-                    <button className="text-muted-foreground hover:text-foreground ml-auto text-xs transition-colors">
-                      <MoreVertical className="size-3.5" />
-                    </button>
+                    {auth?.user && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button className="text-muted-foreground hover:text-foreground ml-auto p-1 transition-colors">
+                            <MoreVertical className="size-3.5" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {auth.user.id === comment.user.id ? (
+                            <DropdownMenuItem
+                              onClick={() => handleDelete(comment.id)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              Hapus
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem onClick={() => handleReport(comment.id)}>
+                              Laporkan
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
+
+                  {replyingTo === comment.id && (
+                    <div className="mt-3 pt-2">
+                      <CommentForm
+                        threadSlug={threadSlug}
+                        parentId={comment.id}
+                        onSuccess={() => setReplyingTo(null)}
+                        placeholder={`Membalas @${comment.user.username || comment.user.name}...`}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -167,7 +302,7 @@ export function CommentTree({
                   <CommentTree
                     comments={comment.replies}
                     depth={depth + 1}
-                    threadId={threadId}
+                    threadSlug={threadSlug}
                     formatDate={formatDate}
                     relativeTime={relativeTime}
                   />

@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Notifications;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Notification;
+
+class CommentLikeNotification extends Notification
+{
+    use Queueable;
+
+    public $threadSlug;
+    public $threadTitle;
+    public $likerName;
+
+    public function __construct(string $threadSlug, string $threadTitle, string $likerName)
+    {
+        $this->threadSlug = $threadSlug;
+        $this->threadTitle = $threadTitle;
+        $this->likerName = $likerName;
+    }
+
+    public function via($notifiable): array
+    {
+        return ['database'];
+    }
+
+    public function toDatabase($notifiable): array
+    {
+        return [
+            'thread_slug' => $this->threadSlug,
+            'thread_title' => $this->threadTitle,
+            'liker_name' => $this->likerName,
+            'message' => "{$this->likerName} menyukai komentar Anda di thread \"{$this->threadTitle}\".",
+        ];
+    }
+}

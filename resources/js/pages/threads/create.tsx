@@ -13,6 +13,8 @@ import { ThreadHeader } from '@/components/threads/ThreadHeader';
 import { FormEventHandler, useRef, useState } from 'react';
 import { ImageIcon, X } from 'lucide-react';
 
+import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
+
 type Category = { id: number; name: string; slug: string };
 
 type Props = {
@@ -54,13 +56,10 @@ export default function Create({ categories }: Props) {
   };
 
   return (
-    <>
-      <Head title="Buat Postingan — Rembug" />
+    <WithSidebarLayout>
+      <Head title="Buat Postingan" />
 
-      <div className="bg-background text-foreground flex min-h-screen flex-col">
-        <ThreadHeader />
-
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
           <form onSubmit={submit}>
             <div className="space-y-6">
               <div>
@@ -169,7 +168,6 @@ export default function Create({ categories }: Props) {
             </div>
           </form>
         </main>
-      </div>
-    </>
+    </WithSidebarLayout>
   );
 }

@@ -2,18 +2,24 @@ import { Link } from '@inertiajs/react';
 import { Lock, MessageSquare, Pin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useInitials } from '@/hooks/use-initials';
+import { ThreadActions } from './ThreadActions';
 
 type Thread = {
   id: number;
   title: string;
+  body: string;
   slug: string;
   is_pinned: boolean;
   is_locked: boolean;
+  image_url: string | null;
   comments_count: number;
   votes_count: number;
   views_count: number;
   last_activity_at: string | null;
-  user: { id: number; name: string; username: string | null };
+  likes_count: number;
+  is_liked: boolean;
+  is_bookmarked: boolean;
+  user: { id: number; name: string; username: string | null; avatar: string | null };
   category: { id: number; name: string; slug: string };
 };
 
@@ -40,14 +46,14 @@ export function ThreadRow({ thread }: Props) {
 
   return (
     <li>
-      <Link
-        href={`/threads/${thread.slug}`}
+      <div
         className={cn(
-          'group flex items-center justify-between gap-4 py-5 transition-colors hover:bg-muted/50 sm:-mx-3 sm:rounded-lg sm:px-3',
+          'group flex flex-col min-w-0 py-6 transition-colors hover:bg-muted/50 sm:rounded-xl sm:px-4',
           thread.is_pinned && 'bg-muted/25',
         )}
       >
-        <div className="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
+        {/* Header: avatar, title, meta */}
+        <Link href={`/threads/${thread.slug}`} className="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
           <span
             aria-hidden
             className={cn(
@@ -95,22 +101,45 @@ export function ThreadRow({ thread }: Props) {
               )}
             </div>
           </div>
-        </div>
+        </Link>
 
-        <div className="shrink-0 pl-2">
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium tabular-nums',
-              thread.comments_count === 0
-                ? 'text-muted-foreground/50'
-                : 'bg-muted/60 text-muted-foreground',
-            )}
+        {/* Body preview */}
+        <Link href={`/threads/${thread.slug}`} className="mt-3 mb-3 min-w-0">
+          <p className="line-clamp-3 text-sm text-muted-foreground leading-relaxed">
+            {thread.body}
+          </p>
+        </Link>
+
+        {/* Image */}
+        {thread.image_url && (
+          <Link href={`/threads/${thread.slug}`} className="mb-3 min-w-0 block">
+            <img
+              src={thread.image_url}
+              alt=""
+              className="max-h-80 w-full rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
+              loading="lazy"
+            />
+          </Link>
+        )}
+
+        {/* Footer: komentar, like, simpan */}
+        <div className="mt-auto flex items-center justify-between gap-3 pt-3 border-t border-border/50">
+          <Link
+            href={`/threads/${thread.slug}`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground/70 hover:text-foreground"
           >
             <MessageSquare className="size-3.5" aria-hidden />
             <span>{thread.comments_count}</span>
-          </span>
+          </Link>
+
+          <ThreadActions
+            threadSlug={thread.slug}
+            isLiked={thread.is_liked}
+            likesCount={thread.likes_count}
+            isBookmarked={thread.is_bookmarked}
+          />
         </div>
-      </Link>
+      </div>
     </li>
   );
 }

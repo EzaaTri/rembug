@@ -1,24 +1,35 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useInitials } from '@/hooks/use-initials';
-import { useState } from 'react';
+import { FormEventHandler } from 'react';
 
 type Props = {
-  threadId: number;
+  threadSlug: string;
+  parentId?: number | null;
+  onSuccess?: () => void;
+  placeholder?: string;
 };
 
-export function CommentForm({ threadId }: Props) {
-  const [comment, setComment] = useState('');
+export function CommentForm({ threadSlug, parentId = null, onSuccess, placeholder = 'Tulis komentar Anda...' }: Props) {
   const { auth } = usePage<{ auth: { user: { name: string } | null } }>().props;
   const getInitials = useInitials();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const { data, setData, post, processing, errors, reset } = useForm({
+    body: '',
+    parent_id: parentId,
+  });
+
+  const handleSubmit: FormEventHandler = (e) => {
     e.preventDefault();
-    if (!comment.trim()) return;
-    console.log('Post comment:', comment, 'to thread', threadId);
-    setComment('');
+    post(`/threads/${threadSlug}/comments`, {
+      preserveScroll: true,
+      onSuccess: () => {
+        reset();
+        if (onSuccess) onSuccess();
+      },
+    });
   };
 
   if (!auth?.user) {
@@ -55,19 +66,20 @@ export function CommentForm({ threadId }: Props) {
 
       <form onSubmit={handleSubmit} className="flex-1">
         <textarea
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
+          value={data.body}
+          onChange={(e) => setData('body', e.target.value)}
           placeholder="Tulis komentar Anda..."
           className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring min-h-[100px] w-full resize-none rounded-md border px-3 py-2 text-sm outline-hidden focus-visible:ring-2"
           rows={3}
         />
+        {errors.body && <p className="text-destructive mt-2 text-sm">{errors.body}</p>}
         <div className="mt-3 flex items-center justify-between">
           <div className="text-muted-foreground text-xs">
             Markdown didukung
           </div>
-          <Button type="submit" size="sm" disabled={!comment.trim()}>
+          <Button type="submit" size="sm" disabled={!data.body.trim() || processing}>
             <Send className="size-4" />
-            Kirim
+            {processing ? 'Mengirim...' : 'Kirim'}
           </Button>
         </div>
       </form>

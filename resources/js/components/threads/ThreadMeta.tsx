@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { ChevronRight, Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
+import { ImageLightbox } from '@/components/ui/image-lightbox';
 import { cn } from '@/lib/utils';
 import { useInitials } from '@/hooks/use-initials';
 
@@ -11,6 +13,7 @@ type Thread = {
   title: string;
   slug: string;
   body: string;
+  image_url: string | null;
   is_pinned: boolean;
   is_locked: boolean;
   views_count: number;
@@ -38,6 +41,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
   const avatarTone =
     'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
   const initials = getInitials(thread.user.name);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   return (
     <div className="mb-8">
@@ -140,22 +144,22 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
           {thread.body}
         </div>
 
-        <div className="border-border mt-8 flex items-center justify-between border-t pt-4">
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm">
-              <ThumbsUp className="size-4" />
-              Suka
-            </Button>
+        {thread.image_url && (
+          <div className="mt-5">
+            <img
+              src={thread.image_url}
+              alt=""
+              onClick={() => setLightboxOpen(true)}
+              className="max-h-80 w-full cursor-zoom-in rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
+              loading="lazy"
+            />
+            <ImageLightbox
+              src={thread.image_url}
+              open={lightboxOpen}
+              onClose={() => setLightboxOpen(false)}
+            />
           </div>
-          <div className="text-muted-foreground text-sm">
-            Terakhir aktif{' '}
-            <time dateTime={thread.last_activity_at ?? undefined}>
-              {thread.last_activity_at
-                ? relativeTime(thread.last_activity_at)
-                : 'belum pernah'}
-            </time>
-          </div>
-        </div>
+        )}
       </Card>
     </div>
   );

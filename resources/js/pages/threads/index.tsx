@@ -1,11 +1,15 @@
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Input } from '@/components/ui/input';
 import { useAppearance } from '@/hooks/use-appearance';
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Moon, Sun } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Moon, Sun, Search, X } from 'lucide-react';
 import { CategoryNav } from '@/components/threads/CategoryNav';
 import { ThreadRow } from '@/components/threads/ThreadRow';
 import { Pagination } from '@/components/threads/Pagination';
+import { NotificationDropdown } from '@/components/notifications/NotificationDropdown';
+import { useState, FormEvent } from 'react';
+import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
 
 type Thread = {
   id: number;
@@ -17,6 +21,9 @@ type Thread = {
   votes_count: number;
   views_count: number;
   last_activity_at: string | null;
+  likes_count: number;
+  is_liked: boolean;
+  is_bookmarked: boolean;
   user: { id: number; name: string; username: string | null; avatar: string | null };
   category: { id: number; name: string; slug: string };
 };
@@ -36,6 +43,7 @@ type Props = {
   threads: Paginated<Thread>;
   categories: Category[];
   activeCategory: string | null;
+  search: string | null;
 };
 
 type SharedProps = {
@@ -46,9 +54,10 @@ function categoryDisplayName(name: string): string {
   return name === 'Pengumuman' ? 'Postingan' : name;
 }
 
-export default function Index({ threads, categories, activeCategory }: Props) {
+export default function Index({ threads, categories, activeCategory, search }: Props) {
   const { auth } = usePage<SharedProps>().props;
   const { appearance, updateAppearance } = useAppearance();
+  const [searchInput, setSearchInput] = useState(search || '');
   const isDark =
     appearance === 'dark' ||
     (appearance === 'system' &&
@@ -59,65 +68,26 @@ export default function Index({ threads, categories, activeCategory }: Props) {
   const userAvatar = auth?.user?.avatar ?? null;
   const userName = auth?.user?.name ?? '';
 
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const query: Record<string, string | null> = {
+      search: searchInput.trim() || null,
+      category: activeCategory,
+    };
+    router.get('/', query, { preserveScroll: true });
+  };
+
+  const clearSearch = () => {
+    setSearchInput('');
+    router.get('/', { category: activeCategory }, { preserveScroll: true });
+  };
+
   return (
-    <>
-      <Head title={active ? `${categoryDisplayName(active.name)} — Rembug` : 'Rembug — Ruang Postingan'} />
+    <WithSidebarLayout>
+      <Head title={active ? categoryDisplayName(active.name) : 'Ruang Postingan'} />
 
-      <div className="bg-background text-foreground flex min-h-screen flex-col">
-        <header className="border-border bg-background sticky top-0 z-20 border-b">
-          <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
-            <Link href="/" className="flex items-baseline gap-2.5">
-              <span className="text-[17px] font-semibold tracking-tight">Rembug</span>
-            </Link>
-
-            <div className="ml-auto flex items-center gap-1.5">
-              <button
-                onClick={() => updateAppearance(isDark ? 'light' : 'dark')}
-                aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground grid size-9 place-items-center rounded-md transition-colors"
-              >
-                {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              </button>
-              {auth?.user ? (
-                <>
-                  <Link
-                    href="/profile"
-                    className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-3 py-2 transition-colors"
-                  >
-                    <Avatar className="size-8">
-                      {userAvatar ? (
-                        <AvatarImage src={userAvatar} alt={userName} />
-                      ) : (
-                        <AvatarFallback>{userName.charAt(0)}</AvatarFallback>
-                      )}
-                    </Avatar>
-                  </Link>
-                  <Button asChild size="sm">
-                    <Link href="/threads/create">Buat Postingan</Link>
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    href="/login"
-                    className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md px-3 py-2 text-sm transition-colors"
-                  >
-                    Masuk
-                  </Link>
-                  <Link
-                    href="/register"
-                    className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium transition-opacity hover:opacity-90"
-                  >
-                    Daftar
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 overflow-x-hidden">
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pt-10 pb-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 overflow-x-hidden">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-10 pb-6">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
                 {active ? categoryDisplayName(active.name) : 'Semua Postingan'}
@@ -126,6 +96,29 @@ export default function Index({ threads, categories, activeCategory }: Props) {
                 {threads.total} postingan{active ? ' di kategori ini' : ` di ${categories.length} kategori`}
               </p>
             </div>
+
+            {/* Search Bar */}
+            <form onSubmit={handleSearch} className="w-full sm:w-auto">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Cari postingan..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="pl-10 pr-10 w-full sm:w-64"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={clearSearch}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+              </div>
+            </form>
           </div>
 
           <CategoryNav
@@ -178,7 +171,6 @@ export default function Index({ threads, categories, activeCategory }: Props) {
             </aside>
           </div>
         </main>
-      </div>
-    </>
+    </WithSidebarLayout>
   );
 }

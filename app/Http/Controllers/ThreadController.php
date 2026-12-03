@@ -15,8 +15,19 @@ class ThreadController extends Controller
     {
         $threads = Thread::query()
             ->with(['user:id,name,username', 'category:id,name,slug'])
+            ->withCount('likes')
+            ->when($request->user(), function ($query, $user) {
+                $query->withExists(['likes as is_liked' => fn($q) => $q->where('user_id', $user->id)])
+                    ->withExists(['bookmarks as is_bookmarked' => fn($q) => $q->where('user_id', $user->id)]);
+            })
             ->when($request->query('category'), function ($query, $slug) {
                 $query->whereHas('category', fn ($q) => $q->where('slug', $slug));
+            })
+            ->when($request->query('search'), function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'ILIKE', '%' . $search . '%')
+                        ->orWhere('body', 'ILIKE', '%' . $search . '%');
+                });
             })
             ->orderByDesc('is_pinned')
             ->orderByDesc('last_activity_at')
@@ -30,6 +41,7 @@ class ThreadController extends Controller
                 ->orderBy('sort_order')
                 ->get(),
             'activeCategory' => $request->query('category'),
+            'search' => $request->query('search'),
         ]);
     }
 
@@ -98,13 +110,33 @@ class ThreadController extends Controller
             'category:id,name,slug',
         ]);
 
+        $thread->loadCount('likes');
+        $thread->loadExists(['likes as is_liked' => fn($q) => $q->where('user_id', request()->user()?->id)]);
+        $thread->loadExists(['bookmarks as is_bookmarked' => fn($q) => $q->where('user_id', request()->user()?->id)]);
+
         $thread->load([
             'comments' => function ($query) {
                 $query->whereNull('parent_id')
+                    ->withCount('likes')
+                    ->when(request()->user(), function ($q) {
+                        $q->withExists(['likes as is_liked' => fn($sub) => $sub->where('user_id', request()->user()->id)]);
+                    })
                     ->with([
                         'user:id,name,username,avatar',
-                        'replies.user:id,name,username,avatar',
-                        'replies.replies.user:id,name,username,avatar',
+                        'replies' => function ($replyQuery) {
+                            $replyQuery->withCount('likes')
+                                ->when(request()->user(), function ($q) {
+                                    $q->withExists(['likes as is_liked' => fn($sub) => $sub->where('user_id', request()->user()->id)]);
+                                })
+                                ->with('user:id,name,username,avatar');
+                        },
+                        'replies.replies' => function ($replyQuery) {
+                            $replyQuery->withCount('likes')
+                                ->when(request()->user(), function ($q) {
+                                    $q->withExists(['likes as is_liked' => fn($sub) => $sub->where('user_id', request()->user()->id)]);
+                                })
+                                ->with('user:id,name,username,avatar');
+                        },
                     ])
                     ->orderBy('created_at', 'asc');
             },

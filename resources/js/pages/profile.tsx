@@ -1,16 +1,9 @@
-import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type SharedData } from '@/types';
+import SimpleLayout from '@/layouts/simple-layout';
+import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MessageSquare, Eye, ExternalLink, Settings } from 'lucide-react';
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Profil',
-        href: '/profile',
-    },
-];
 
 type Thread = {
     id: number;
@@ -36,8 +29,8 @@ export default function Profile({ threads, stats }: Props) {
 
     if (!user) {
         return (
-            <AppLayout breadcrumbs={breadcrumbs}>
-                <Head title="Profil — Rembug" />
+            <SimpleLayout>
+                <Head title="Profil" />
                 <div className="flex h-full flex-col items-center justify-center p-4">
                     <div className="text-center">
                         <h2 className="text-lg font-medium text-foreground">
@@ -45,13 +38,13 @@ export default function Profile({ threads, stats }: Props) {
                         </h2>
                     </div>
                 </div>
-            </AppLayout>
+            </SimpleLayout>
         );
     }
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Profil — Rembug" />
+        <SimpleLayout>
+            <Head title="Profil" />
 
             <div className="flex h-full flex-1 flex-col gap-6 p-4 sm:p-6">
                 {/* Header Profil */}
@@ -154,6 +147,6 @@ export default function Profile({ threads, stats }: Props) {
                     )}
                 </div>
             </div>
-        </AppLayout>
+        </SimpleLayout>
     );
 }

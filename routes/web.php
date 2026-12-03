@@ -3,14 +3,37 @@
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\ThreadController;
+use App\Http\Controllers\CommentController;
+use App\Http\Controllers\ThreadLikeController;
+use App\Http\Controllers\ThreadBookmarkController;
+use App\Http\Controllers\CommentLikeController;
+use App\Http\Controllers\CommentReportController;
+use App\Http\Controllers\NotificationsController;
 
 Route::get('/', [ThreadController::class, 'index'])->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('profile', [ThreadController::class, 'profile'])->name('profile');
+    Route::get('/profile', [ThreadController::class, 'profile'])->name('profile');
+    Route::get('/notifications', [NotificationsController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/unread', [NotificationsController::class, 'unread'])->name('notifications.unread');
+    Route::patch('/notifications/{notification}/read', [NotificationsController::class, 'markAsRead'])->name('notifications.mark-as-read');
+    Route::delete('/notifications/mark-all-as-read', [NotificationsController::class, 'markAllAsRead'])->name('notifications.mark-all-as-read');
 
     Route::get('/threads/create', [ThreadController::class, 'create'])->name('threads.create');
     Route::post('/threads', [ThreadController::class, 'store'])->name('threads.store');
+
+    Route::post('/threads/{thread}/comments', [CommentController::class, 'store'])->name('threads.comments.store');
+    Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+
+    Route::post('/threads/{thread}/like', [ThreadLikeController::class, 'store'])->name('threads.like');
+    Route::delete('/threads/{thread}/like', [ThreadLikeController::class, 'destroy'])->name('threads.unlike');
+
+    Route::post('/comments/{comment}/like', [CommentLikeController::class, 'store'])->name('comments.like');
+    Route::delete('/comments/{comment}/like', [CommentLikeController::class, 'destroy'])->name('comments.unlike');
+    Route::post('/comments/{comment}/report', [CommentReportController::class, 'store'])->name('comments.report');
+
+    Route::post('/threads/{thread}/bookmark', [ThreadBookmarkController::class, 'store'])->name('threads.bookmark');
+    Route::delete('/threads/{thread}/bookmark', [ThreadBookmarkController::class, 'destroy'])->name('threads.unbookmark');
 });
 
 Route::get('/threads/{thread}', [ThreadController::class, 'show'])->name('threads.show');
