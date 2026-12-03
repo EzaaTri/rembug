@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { ChevronRight, Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp } from 'lucide-react';
+import { Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
@@ -27,7 +27,7 @@ type Thread = {
     username: string | null;
     avatar: string | null;
   };
-  category: { id: number; name: string; slug: string };
+  tags?: { id: number; name: string; slug: string }[];
 };
 
 type Props = {
@@ -52,13 +52,6 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
         >
           Semua diskusi
         </Link>
-        <ChevronRight className="text-muted-foreground size-3" />
-        <Link
-          href={`/?category=${thread.category.slug}`}
-          className="text-muted-foreground hover:text-foreground transition-colors"
-        >
-          {thread.category.name}
-        </Link>
       </div>
 
       <div className="mb-6">
@@ -79,6 +72,19 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                   <Lock className="size-3" />
                   Dikunci
                 </span>
+              )}
+              {thread.tags && thread.tags.length > 0 && (
+                <>
+                  {thread.tags.map((tag) => (
+                    <Link
+                      key={tag.id}
+                      href={`/?tag=${tag.slug}`}
+                      className="rounded-full px-3 py-1 text-xs font-medium border bg-muted text-muted-foreground border-border hover:bg-muted/80 transition-colors"
+                    >
+                      #{tag.name}
+                    </Link>
+                  ))}
+                </>
               )}
             </div>
           </div>
@@ -150,7 +156,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
               src={thread.image_url}
               alt=""
               onClick={() => setLightboxOpen(true)}
-              className="max-h-80 w-full cursor-zoom-in rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
+              className="max-h-56 w-full cursor-zoom-in rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
               loading="lazy"
             />
             <ImageLightbox

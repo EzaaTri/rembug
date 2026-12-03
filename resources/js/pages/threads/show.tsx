@@ -27,7 +27,7 @@ type Thread = {
     username: string | null;
     avatar: string | null;
   };
-  category: { id: number; name: string; slug: string };
+  tags?: { id: number; name: string; slug: string }[];
   comments: {
     id: number;
     body: string;
@@ -97,13 +97,6 @@ export default function Show({ thread }: Props) {
             likesCount={thread.likes_count ?? 0}
             isBookmarked={thread.is_bookmarked ?? false}
           />
-
-          <Link
-            href="/"
-            className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-          >
-            Kembali ke beranda
-          </Link>
         </div>
 
         <section className="mb-10">

@@ -11,7 +11,7 @@ type Thread = {
     slug: string;
     comments_count: number;
     views_count: number;
-    category: { id: number; name: string; slug: string };
+    tags?: { id: number; name: string; slug: string }[];
 };
 
 type Props = {
@@ -122,10 +122,16 @@ export default function Profile({ threads, stats }: Props) {
                                         >
                                             {thread.title}
                                         </Link>
-                                        <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-                                            <span className="rounded bg-muted px-2 py-1 font-medium">
-                                                {thread.category.name}
-                                            </span>
+                                        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                            {thread.tags && thread.tags.length > 0 && (
+                                                <>
+                                                    {thread.tags.slice(0, 2).map((tag) => (
+                                                        <span key={tag.id} className="rounded bg-muted px-2 py-1 font-medium">
+                                                            #{tag.name}
+                                                        </span>
+                                                    ))}
+                                                </>
+                                            )}
                                             <span className="flex items-center gap-1">
                                                 <MessageSquare className="size-3" />
                                                 {thread.comments_count}

@@ -20,7 +20,7 @@ type Thread = {
   is_liked: boolean;
   is_bookmarked: boolean;
   user: { id: number; name: string; username: string | null; avatar: string | null };
-  category: { id: number; name: string; slug: string };
+  tags?: { id: number; name: string; slug: string }[];
 };
 
 type Props = {
@@ -116,7 +116,7 @@ export function ThreadRow({ thread }: Props) {
             <img
               src={thread.image_url}
               alt=""
-              className="max-h-80 w-full rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
+              className="max-h-56 w-full rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
               loading="lazy"
             />
           </Link>

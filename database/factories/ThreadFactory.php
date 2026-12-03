@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Models\Thread;
-use App\Models\Category;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -24,7 +23,6 @@ class ThreadFactory extends Factory
 
         return [
             'user_id' => User::factory(),
-            'category_id' => Category::inRandomOrder()->value('id'),
             'title' => $title,
             'slug' => Str::slug($title) . '-' . Str::lower(Str::random(6)),
             'body' => implode("\n\n", fake()->paragraphs(rand(2, 4))),

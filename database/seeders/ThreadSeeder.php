@@ -15,7 +15,14 @@ class ThreadSeeder extends Seeder
     public function run(): void
     {
         $users = User::factory(10)->create();
+        $tags = \App\Models\Tag::all();
 
-        Thread::factory(40)->recycle($users)->create();
+        Thread::factory(40)->recycle($users)->create()->each(function ($thread) use ($tags) {
+            if ($tags->isNotEmpty()) {
+                $thread->tags()->attach(
+                    $tags->random(rand(1, 3))->pluck('id')->toArray()
+                );
+            }
+        });
     }
 }

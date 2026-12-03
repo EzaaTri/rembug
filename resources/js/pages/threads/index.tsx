@@ -1,15 +1,11 @@
-import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
-import { useAppearance } from '@/hooks/use-appearance';
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Moon, Sun, Search, X } from 'lucide-react';
-import { CategoryNav } from '@/components/threads/CategoryNav';
+import { Head, Link, router } from '@inertiajs/react';
+import { Search, X } from 'lucide-react';
 import { ThreadRow } from '@/components/threads/ThreadRow';
 import { Pagination } from '@/components/threads/Pagination';
-import { NotificationDropdown } from '@/components/notifications/NotificationDropdown';
 import { useState, FormEvent } from 'react';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
+import { cn } from '@/lib/utils';
 
 type Thread = {
   id: number;
@@ -25,10 +21,9 @@ type Thread = {
   is_liked: boolean;
   is_bookmarked: boolean;
   user: { id: number; name: string; username: string | null; avatar: string | null };
-  category: { id: number; name: string; slug: string };
 };
 
-type Category = { id: number; name: string; slug: string; threads_count: number };
+type Tag = { id: number; name: string; slug: string; threads_count: number };
 
 type Paginated<T> = {
   data: T[];
@@ -41,59 +36,40 @@ type Paginated<T> = {
 
 type Props = {
   threads: Paginated<Thread>;
-  categories: Category[];
-  activeCategory: string | null;
+  tags: Tag[];
+  activeTag: string | null;
   search: string | null;
 };
 
-type SharedProps = {
-  auth: { user: { name: string; username: string | null; avatar: string | null } | null };
-};
-
-function categoryDisplayName(name: string): string {
-  return name === 'Pengumuman' ? 'Postingan' : name;
-}
-
-export default function Index({ threads, categories, activeCategory, search }: Props) {
-  const { auth } = usePage<SharedProps>().props;
-  const { appearance, updateAppearance } = useAppearance();
+export default function Index({ threads, tags, activeTag, search }: Props) {
   const [searchInput, setSearchInput] = useState(search || '');
-  const isDark =
-    appearance === 'dark' ||
-    (appearance === 'system' &&
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-  const active = categories.find((category) => category.slug === activeCategory) ?? null;
-  const userAvatar = auth?.user?.avatar ?? null;
-  const userName = auth?.user?.name ?? '';
 
   const handleSearch = (e: FormEvent) => {
     e.preventDefault();
     const query: Record<string, string | null> = {
       search: searchInput.trim() || null,
-      category: activeCategory,
+      tag: activeTag,
     };
     router.get('/', query, { preserveScroll: true });
   };
 
   const clearSearch = () => {
     setSearchInput('');
-    router.get('/', { category: activeCategory }, { preserveScroll: true });
+    router.get('/', { tag: activeTag }, { preserveScroll: true });
   };
 
   return (
     <WithSidebarLayout>
-      <Head title={active ? categoryDisplayName(active.name) : 'Ruang Postingan'} />
+      <Head title="Semua Diskusi" />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 overflow-x-hidden">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 sm:px-6 overflow-x-hidden">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pt-10 pb-6">
             <div>
               <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
-                {active ? categoryDisplayName(active.name) : 'Semua Postingan'}
+                Semua Diskusi
               </h1>
               <p className="text-muted-foreground mt-1.5 text-sm">
-                {threads.total} postingan{active ? ' di kategori ini' : ` di ${categories.length} kategori`}
+                {threads.total} diskusi ditemukan
               </p>
             </div>
 
@@ -103,7 +79,7 @@ export default function Index({ threads, categories, activeCategory, search }: P
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                 <Input
                   type="text"
-                  placeholder="Cari postingan..."
+                  placeholder="Cari diskusi..."
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   className="pl-10 pr-10 w-full sm:w-64"
@@ -121,55 +97,61 @@ export default function Index({ threads, categories, activeCategory, search }: P
             </form>
           </div>
 
-          <CategoryNav
-            categories={categories}
-            activeCategory={activeCategory}
-            total={threads.total}
-            variant="chips"
-          />
-
-          <div className="grid grid-cols-1 gap-x-12 gap-y-10 pb-20 lg:grid-cols-[minmax(0,1fr)_15rem]">
-            <section aria-label="Daftar postingan">
-              {threads.data.length === 0 ? (
-                <div className="border-border border-t rounded-xl p-12 sm:p-16 text-center">
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {active ? `Belum ada postingan di ${active.name}.` : 'Belum ada postingan.'}
-                  </p>
-                  <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm">
-                    Jadilah yang pertama membuka topik, atau lihat postingan yang sudah berjalan.
-                  </p>
-                  {active && (
-                    <Link
-                      href="/"
-                      className="decoration-border hover:decoration-foreground mt-4 inline-block text-sm underline underline-offset-4"
-                    >
-                      Lihat semua postingan
-                    </Link>
+          {tags.length > 0 && (
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-xs font-medium">Tag:</span>
+              {tags.map((tag) => (
+                <Link
+                  key={tag.id}
+                  href={
+                    activeTag === tag.slug
+                      ? `/?${new URLSearchParams(
+                          Object.entries({
+                            search,
+                          }).filter(([, v]) => v) as [string, string][],
+                        ).toString()}`
+                      : `/?${new URLSearchParams(
+                          Object.entries({
+                            tag: tag.slug,
+                            search,
+                          }).filter(([, v]) => v) as [string, string][],
+                        ).toString()}`
+                  }
+                  preserveScroll
+                  className={cn(
+                    'rounded-full px-3 py-1 text-xs font-medium border transition-colors',
+                    activeTag === tag.slug
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-muted text-muted-foreground border-border hover:bg-muted/80',
                   )}
-                </div>
-              ) : (
-                <>
-                  <ul className="divide-y divide-border border-t border-border">
-                    {threads.data.map((thread: Thread) => (
-                      <ThreadRow key={thread.id} thread={thread} />
-                    ))}
-                  </ul>
-                  <Pagination meta={threads} />
-                </>
-              )}
-            </section>
+                >
+                  #{tag.name}
+                </Link>
+              ))}
+            </div>
+          )}
 
-            <aside aria-label="Kategori" className="hidden lg:block">
-              <div className="sticky top-20">
-                <CategoryNav
-                  categories={categories}
-                  activeCategory={activeCategory}
-                  total={threads.total}
-                  variant="list"
-                />
+          <section aria-label="Daftar diskusi" className="pb-20">
+            {threads.data.length === 0 ? (
+              <div className="border-border border rounded-xl p-12 sm:p-16 text-center">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Belum ada diskusi.
+                </p>
+                <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm">
+                  Jadilah yang pertama membuka topik baru.
+                </p>
               </div>
-            </aside>
-          </div>
+            ) : (
+              <>
+                <ul className="divide-y divide-border border-t border-border">
+                  {threads.data.map((thread: Thread) => (
+                    <ThreadRow key={thread.id} thread={thread} />
+                  ))}
+                </ul>
+                <Pagination meta={threads} />
+              </>
+            )}
+          </section>
         </main>
     </WithSidebarLayout>
   );

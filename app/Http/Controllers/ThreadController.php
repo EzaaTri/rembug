@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
 use App\Models\Thread;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -14,14 +14,14 @@ class ThreadController extends Controller
     public function index(Request $request): Response
     {
         $threads = Thread::query()
-            ->with(['user:id,name,username', 'category:id,name,slug'])
+            ->with(['user:id,name,username', 'tags:id,name,slug'])
             ->withCount('likes')
             ->when($request->user(), function ($query, $user) {
                 $query->withExists(['likes as is_liked' => fn($q) => $q->where('user_id', $user->id)])
                     ->withExists(['bookmarks as is_bookmarked' => fn($q) => $q->where('user_id', $user->id)]);
             })
-            ->when($request->query('category'), function ($query, $slug) {
-                $query->whereHas('category', fn ($q) => $q->where('slug', $slug));
+            ->when($request->query('tag'), function ($query, $tagSlug) {
+                $query->whereHas('tags', fn ($q) => $q->where('slug', $tagSlug));
             })
             ->when($request->query('search'), function ($query, $search) {
                 $query->where(function ($q) use ($search) {
@@ -36,11 +36,8 @@ class ThreadController extends Controller
 
         return Inertia::render('threads/index', [
             'threads' => $threads,
-            'categories' => Category::select('id', 'name', 'slug')
-                ->withCount('threads')
-                ->orderBy('sort_order')
-                ->get(),
-            'activeCategory' => $request->query('category'),
+            'tags' => \App\Models\Tag::select('id', 'name', 'slug')->withCount('threads')->get(),
+            'activeTag' => $request->query('tag'),
             'search' => $request->query('search'),
         ]);
     }
@@ -50,7 +47,7 @@ class ThreadController extends Controller
         $user = $request->user()->loadCount(['threads', 'comments']);
 
         $threads = $user->threads()
-            ->with('category:id,name,slug')
+            ->with('tags:id,name,slug')
             ->latest('last_activity_at')
             ->limit(10)
             ->get();
@@ -70,7 +67,7 @@ class ThreadController extends Controller
     public function create(): Response
     {
         return Inertia::render('threads/create', [
-            'categories' => Category::select('id', 'name', 'slug')->orderBy('sort_order')->get(),
+            'tags' => \App\Models\Tag::select('id', 'name', 'slug')->get(),
         ]);
     }
 
@@ -78,9 +75,10 @@ class ThreadController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'category_id' => ['required', 'exists:categories,id'],
             'body' => ['required', 'string'],
             'image' => ['nullable', 'image', 'max:2048'],
+            'tags' => ['nullable', 'array'],
+            'tags.*' => ['string', 'max:50'],
         ]);
 
         $imageUrl = null;
@@ -91,11 +89,32 @@ class ThreadController extends Controller
 
         $thread = $request->user()->threads()->create([
             'title' => $validated['title'],
-            'slug' => \Illuminate\Support\Str::slug($validated['title']) . '-' . \Illuminate\Support\Str::random(6),
-            'category_id' => $validated['category_id'],
+            'slug' => Str::slug($validated['title']) . '-' . Str::random(6),
             'body' => $validated['body'],
             'image_url' => $imageUrl,
             'last_activity_at' => now(),
+        ]);
+
+        if (!empty($validated['tags'])) {
+            $tagIds = [];
+            foreach ($validated['tags'] as $tagName) {
+                $tagName = trim($tagName);
+                if ($tagName !== '') {
+                    $tag = \App\Models\Tag::firstOrCreate(
+                        ['slug' => Str::slug($tagName)],
+                        ['name' => $tagName]
+                    );
+                    $tagIds[] = $tag->id;
+                }
+            }
+            if (!empty($tagIds)) {
+                $thread->tags()->sync($tagIds);
+            }
+        }
+
+        $thread->load([
+            'user:id,name,username,avatar',
+            'tags:id,name,slug',
         ]);
 
         return redirect()->route('threads.show', $thread);
@@ -107,7 +126,7 @@ class ThreadController extends Controller
 
         $thread->load([
             'user:id,name,username,avatar',
-            'category:id,name,slug',
+            'tags:id,name,slug',
         ]);
 
         $thread->loadCount('likes');
