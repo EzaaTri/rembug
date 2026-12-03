@@ -13,7 +13,7 @@ class Thread extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'user_id', 'category_id', 'title', 'slug', 'body',
+        'user_id', 'category_id', 'title', 'slug', 'body', 'image_url',
         'is_pinned', 'is_locked', 'last_activity_at',
     ];
 

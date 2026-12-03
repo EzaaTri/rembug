@@ -1,0 +1,162 @@
+import { Link } from '@inertiajs/react';
+import { ChevronRight, Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { useInitials } from '@/hooks/use-initials';
+
+type Thread = {
+  id: number;
+  title: string;
+  slug: string;
+  body: string;
+  is_pinned: boolean;
+  is_locked: boolean;
+  views_count: number;
+  comments_count: number;
+  votes_count: number;
+  last_activity_at: string | null;
+  created_at: string;
+  user: {
+    id: number;
+    name: string;
+    username: string | null;
+    avatar: string | null;
+  };
+  category: { id: number; name: string; slug: string };
+};
+
+type Props = {
+  thread: Thread;
+  formatDate: (value: string) => string;
+  relativeTime: (value: string) => string;
+};
+
+export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
+  const getInitials = useInitials();
+  const avatarTone =
+    'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
+  const initials = getInitials(thread.user.name);
+
+  return (
+    <div className="mb-8">
+      <div className="mb-4 flex items-center gap-2 text-sm">
+        <Link
+          href="/"
+          className="text-muted-foreground hover:text-foreground transition-colors"
+        >
+          Semua diskusi
+        </Link>
+        <ChevronRight className="text-muted-foreground size-3" />
+        <Link
+          href={`/?category=${thread.category.slug}`}
+          className="text-muted-foreground hover:text-foreground transition-colors"
+        >
+          {thread.category.name}
+        </Link>
+      </div>
+
+      <div className="mb-6">
+        <div className="flex items-start justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {thread.title}
+            </h1>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {thread.is_pinned && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium">
+                  <Pin className="size-3" />
+                  Disematkan
+                </span>
+              )}
+              {thread.is_locked && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium">
+                  <Lock className="size-3" />
+                  Dikunci
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm">
+              <Share2 className="size-4" />
+              Bagikan
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-6 flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {thread.user.avatar ? (
+              <Avatar className="size-10">
+                <AvatarImage src={thread.user.avatar} alt="" />
+                <AvatarFallback>{initials}</AvatarFallback>
+              </Avatar>
+            ) : (
+              <span
+                className={cn(
+                  'flex size-10 items-center justify-center rounded-full font-semibold ring-1 ring-inset ring-black/5 dark:ring-white/10',
+                  avatarTone,
+                )}
+              >
+                {initials}
+              </span>
+            )}
+            <div>
+              <div className="font-medium">
+                {thread.user.username || thread.user.name}
+              </div>
+              <time
+                className="text-muted-foreground text-sm"
+                dateTime={thread.created_at}
+                title={formatDate(thread.created_at)}
+              >
+                {relativeTime(thread.created_at)}
+              </time>
+            </div>
+          </div>
+
+          <div className="ml-auto flex items-center gap-4">
+            <div className="flex items-center gap-1.5 text-sm">
+              <Eye className="text-muted-foreground size-4" />
+              <span>{thread.views_count.toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-sm">
+              <MessageSquare className="text-muted-foreground size-4" />
+              <span>{thread.comments_count.toLocaleString('id-ID')}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-sm">
+              <ThumbsUp className="text-muted-foreground size-4" />
+              <span>{thread.votes_count.toLocaleString('id-ID')}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Card className="border-border p-6">
+        <div className="text-foreground/90 whitespace-pre-wrap leading-relaxed">
+          {thread.body}
+        </div>
+
+        <div className="border-border mt-8 flex items-center justify-between border-t pt-4">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm">
+              <ThumbsUp className="size-4" />
+              Suka
+            </Button>
+          </div>
+          <div className="text-muted-foreground text-sm">
+            Terakhir aktif{' '}
+            <time dateTime={thread.last_activity_at ?? undefined}>
+              {thread.last_activity_at
+                ? relativeTime(thread.last_activity_at)
+                : 'belum pernah'}
+            </time>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
