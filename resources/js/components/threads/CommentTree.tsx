@@ -6,6 +6,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useInitials } from '@/hooks/use-initials';
 import { usePage, router } from '@inertiajs/react';
@@ -77,6 +78,33 @@ export function CommentTree({
       router.delete(`/comments/${commentId}`, {
         preserveScroll: true,
       });
+    }
+  };
+
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [editingBody, setEditingBody] = useState('');
+
+  const handleEditSubmit = async (commentId: number, body: string) => {
+    try {
+      const res = await fetch(`/comments/${commentId}`, {
+        method: 'PATCH',
+        headers: {
+          'X-CSRF-TOKEN': csrf_token,
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ body }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId ? { ...c, body } : c
+        )
+      );
+      setEditingCommentId(null);
+      setEditingBody('');
+    } catch {
+      alert('Gagal memperbarui komentar.');
     }
   };
 
@@ -211,9 +239,29 @@ export function CommentTree({
                     </time>
                   </div>
 
-                  <div className="text-foreground/90 whitespace-pre-wrap text-sm">
-                    {comment.body}
-                  </div>
+                  {editingCommentId === comment.id ? (
+                    <div className="flex flex-col gap-2">
+                      <textarea
+                        value={editingBody}
+                        onChange={(e) => setEditingBody(e.target.value)}
+                        rows={2}
+                        className="border border-input rounded p-2 text-sm w-full"
+                        autoFocus
+                      />
+                      <div className="flex gap-2">
+                        <Button size="sm" onClick={() => handleEditSubmit(comment.id, editingBody)}>
+                          Simpan
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setEditingCommentId(null)}>
+                          Batal
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-foreground/90 whitespace-pre-wrap text-sm">
+                      {comment.body}
+                    </div>
+                  )}
 
                   <div className="flex items-center gap-3 pt-1">
                     <button
@@ -251,12 +299,22 @@ export function CommentTree({
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           {auth.user.id === comment.user.id ? (
-                            <DropdownMenuItem
-                              onClick={() => handleDelete(comment.id)}
-                              className="text-destructive focus:text-destructive"
-                            >
-                              Hapus
-                            </DropdownMenuItem>
+                            <>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setEditingCommentId(comment.id);
+                                  setEditingBody(comment.body);
+                                }}
+                              >
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handleDelete(comment.id)}
+                                className="text-destructive focus:text-destructive"
+                              >
+                                Hapus
+                              </DropdownMenuItem>
+                            </>
                           ) : (
                             <DropdownMenuItem onClick={() => handleReport(comment.id)}>
                               Laporkan

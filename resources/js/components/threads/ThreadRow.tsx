@@ -105,9 +105,10 @@ export function ThreadRow({ thread }: Props) {
 
         {/* Body preview */}
         <Link href={`/threads/${thread.slug}`} className="mt-3 mb-3 min-w-0">
-          <p className="line-clamp-3 text-sm text-muted-foreground leading-relaxed">
-            {thread.body}
-          </p>
+          <p
+            className="line-clamp-3 text-sm text-muted-foreground leading-relaxed"
+            dangerouslySetInnerHTML={{ __html: thread.body }}
+          />
         </Link>
 
         {/* Image */}

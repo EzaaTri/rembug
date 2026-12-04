@@ -14,6 +14,7 @@ Route::get('/', [ThreadController::class, 'index'])->name('home');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ThreadController::class, 'profile'])->name('profile');
+    Route::get('/bookmarks', [ThreadController::class, 'bookmarks'])->name('bookmarks.index');
     Route::get('/notifications', [NotificationsController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/unread', [NotificationsController::class, 'unread'])->name('notifications.unread');
     Route::patch('/notifications/{notification}/read', [NotificationsController::class, 'markAsRead'])->name('notifications.mark-as-read');
@@ -21,9 +22,13 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/threads/create', [ThreadController::class, 'create'])->name('threads.create');
     Route::post('/threads', [ThreadController::class, 'store'])->name('threads.store');
+    Route::get('/threads/{thread}/edit', [ThreadController::class, 'edit'])->name('threads.edit');
+    Route::put('/threads/{thread}', [ThreadController::class, 'update'])->name('threads.update');
+    Route::delete('/threads/{thread}', [ThreadController::class, 'destroy'])->name('threads.destroy');
 
     Route::post('/threads/{thread}/comments', [CommentController::class, 'store'])->name('threads.comments.store');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+    Route::patch('/comments/{comment}', [CommentController::class, 'update'])->name('comments.update');
 
     Route::post('/threads/{thread}/like', [ThreadLikeController::class, 'store'])->name('threads.like');
     Route::delete('/threads/{thread}/like', [ThreadLikeController::class, 'destroy'])->name('threads.unlike');

@@ -120,6 +120,80 @@ class ThreadController extends Controller
         return redirect()->route('threads.show', $thread);
     }
 
+    public function edit(Thread $thread): Response
+    {
+        $this->authorize('update', $thread);
+
+        $thread->load('tags:id,name,slug');
+
+        return Inertia::render('threads/edit', [
+            'thread' => $thread,
+            'tags' => \App\Models\Tag::select('id', 'name', 'slug')->get(),
+        ]);
+    }
+
+    public function update(Request $request, Thread $thread)
+    {
+        $this->authorize('update', $thread);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'body' => ['required', 'string'],
+            'image' => ['nullable', 'image', 'max:2048'],
+            'tags' => ['nullable', 'array'],
+            'tags.*' => ['string', 'max:50'],
+        ]);
+
+        $imageUrl = $thread->image_url;
+        if ($request->hasFile('image')) {
+            // Delete old image if exists
+            if ($thread->image_url) {
+                Storage::delete(str_replace('/storage/', '', $thread->image_url));
+            }
+            $path = $request->file('image')->store('threads', 'public');
+            $imageUrl = Storage::url($path);
+        }
+
+        $thread->update([
+            'title' => $validated['title'],
+            'body' => $validated['body'],
+            'image_url' => $imageUrl,
+            'last_activity_at' => now(),
+        ]);
+
+        if (!empty($validated['tags'])) {
+            $tagIds = [];
+            foreach ($validated['tags'] as $tagName) {
+                $tagName = trim($tagName);
+                if ($tagName !== '') {
+                    $tag = \App\Models\Tag::firstOrCreate(
+                        ['slug' => Str::slug($tagName)],
+                        ['name' => $tagName]
+                    );
+                    $tagIds[] = $tag->id;
+                }
+            }
+            $thread->tags()->sync($tagIds);
+        } else {
+            $thread->tags()->sync([]);
+        }
+
+        return redirect()->route('threads.show', $thread);
+    }
+
+    public function destroy(Thread $thread)
+    {
+        $this->authorize('delete', $thread);
+
+        if ($thread->image_url) {
+            Storage::delete(str_replace('/storage/', '', $thread->image_url));
+        }
+
+        $thread->delete();
+
+        return redirect()->route('home');
+    }
+
     public function show(Thread $thread): Response
     {
         $thread->increment('views_count');
@@ -163,6 +237,27 @@ class ThreadController extends Controller
 
         return Inertia::render('threads/show', [
             'thread' => $thread,
+        ]);
+    }
+
+    public function bookmarks(Request $request): Response
+    {
+        $user = $request->user();
+        $threads = $user->bookmarkedThreads()
+            ->with([
+                'user:id,name,username,avatar',
+                'tags:id,name,slug',
+            ])
+            ->withCount(['comments', 'likes'])
+            ->withExists([
+                'likes as is_liked' => fn($q) => $q->where('user_id', $user->id),
+                'bookmarks as is_bookmarked' => fn($q) => $q->where('user_id', $user->id),
+            ])
+            ->latest('thread_bookmarks.created_at')
+            ->paginate(15);
+
+        return Inertia::render('bookmarks/index', [
+            'threads' => $threads,
         ]);
     }
 }

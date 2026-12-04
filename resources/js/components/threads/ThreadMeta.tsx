@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link } from '@inertiajs/react';
-import { Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
@@ -38,10 +38,18 @@ type Props = {
 
 export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
   const getInitials = useInitials();
+  const { auth } = usePage<{ auth: { user: { id: number } | null } }>().props;
+  const isAuthor = auth?.user?.id === thread.user.id;
   const avatarTone =
     'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
   const initials = getInitials(thread.user.name);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const handleDelete = () => {
+    if (confirm('Yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan.')) {
+      router.delete(`/threads/${thread.slug}`);
+    }
+  };
 
   return (
     <div className="mb-8">
@@ -90,6 +98,20 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
           </div>
 
           <div className="flex gap-2">
+            {isAuthor && (
+              <>
+                <Link href={`/threads/${thread.slug}/edit`}>
+                  <Button variant="outline" size="sm">
+                    <Edit className="size-4" />
+                    Edit
+                  </Button>
+                </Link>
+                <Button variant="outline" size="sm" onClick={handleDelete}>
+                  <Trash2 className="size-4" />
+                  Hapus
+                </Button>
+              </>
+            )}
             <Button variant="outline" size="sm">
               <Share2 className="size-4" />
               Bagikan
@@ -146,9 +168,10 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
       </div>
 
       <Card className="border-border p-6">
-        <div className="text-foreground/90 whitespace-pre-wrap leading-relaxed">
-          {thread.body}
-        </div>
+        <div
+          className="text-foreground/90 whitespace-pre-wrap leading-relaxed"
+          dangerouslySetInnerHTML={{ __html: thread.body }}
+        />
 
         {thread.image_url && (
           <div className="mt-5">

@@ -91,4 +91,24 @@ class CommentController extends Controller
             ->route('threads.show', $thread)
             ->with('success', 'Komentar berhasil dihapus!');
     }
+
+    public function update(Request $request, Comment $comment): \Illuminate\Http\RedirectResponse
+    {
+        // Only allow editing own comments
+        if ($comment->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'body' => ['required', 'string'],
+        ]);
+
+        $comment->update([
+            'body' => $validated['body'],
+        ]);
+
+        return redirect()
+            ->route('threads.show', $comment->thread)
+            ->with('success', 'Komentar berhasil diperbarui!');
+    }
 }

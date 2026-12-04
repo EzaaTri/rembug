@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { Home, Menu, Moon, Sun, User, X } from 'lucide-react';
+import { Bell, Bookmark, Home, Menu, Moon, Sun, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { NotificationDropdown } from '@/components/notifications/NotificationDropdown';
@@ -36,6 +36,8 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
   const userName = auth?.user?.name ?? '';
 
   const isHome = url === '/' || url.startsWith('/?');
+  const isBookmarks = url.startsWith('/bookmarks');
+  const isNotifications = url.startsWith('/notifications');
   const isProfile = url.startsWith('/profile');
 
   const navItems = [
@@ -44,6 +46,18 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
       href: '/',
       icon: Home,
       active: isHome,
+    },
+    {
+      label: 'Tersimpan',
+      href: '/bookmarks',
+      icon: Bookmark,
+      active: isBookmarks,
+    },
+    {
+      label: 'Notifikasi',
+      href: '/notifications',
+      icon: Bell,
+      active: isNotifications,
     },
     {
       label: 'Profil',

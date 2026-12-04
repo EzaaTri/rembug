@@ -2,6 +2,7 @@ import { Head, useForm, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { FormEventHandler, useRef, useState } from 'react';
 import { ImageIcon, X, Plus, ArrowLeft } from 'lucide-react';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
@@ -28,7 +29,7 @@ export default function Create({ tags }: Props) {
   const submit: FormEventHandler = (e) => {
     e.preventDefault();
     post('/threads', {
-      forceFormData: true,
+      forceFormData: data.image instanceof File,
     });
   };
 
@@ -117,16 +118,12 @@ export default function Create({ tags }: Props) {
               <Label htmlFor="body" className="mb-2 block text-sm font-semibold">
                 Isi Postingan
               </Label>
-              <textarea
-                id="body"
-                placeholder="Tuliskan isi pembahasan atau pertanyaan secara lengkap di sini..."
-                rows={10}
-                className="flex min-h-[220px] w-full rounded-md border border-input bg-transparent px-3 py-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 leading-relaxed"
-                value={data.body}
-                onChange={(e) => setData('body', e.target.value)}
-                required
-              />
-              {errors.body && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.body}</p>}
+              <RichTextEditor
+              value={data.body}
+              onChange={(html) => setData('body', html)}
+              className="w-full"
+            />
+            {errors.body && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.body}</p>}
             </div>
 
             {/* Tags Manual Input */}
