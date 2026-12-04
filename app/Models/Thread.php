@@ -60,6 +60,11 @@ class Thread extends Model
         return $this->hasMany(ThreadBookmark::class);
     }
 
+    public function images(): HasMany
+    {
+        return $this->hasMany(ThreadImage::class);
+    }
+
     public function isLikedBy(?User $user): bool
     {
         if (!$user) {

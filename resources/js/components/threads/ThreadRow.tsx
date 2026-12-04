@@ -12,6 +12,7 @@ type Thread = {
   is_pinned: boolean;
   is_locked: boolean;
   image_url: string | null;
+  images?: { id: number; image_url: string }[];
   comments_count: number;
   votes_count: number;
   views_count: number;
@@ -25,6 +26,7 @@ type Thread = {
 
 type Props = {
   thread: Thread;
+  searchQuery?: string | null;
 };
 
 // Warna avatar deterministik dari id user — lembut, tetap kontras di light & dark.
@@ -37,12 +39,21 @@ const AVATAR_TONES = [
   'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300',
 ];
 
-export function ThreadRow({ thread }: Props) {
+export function ThreadRow({ thread, searchQuery }: Props) {
   const getInitials = useInitials();
   const initials = getInitials(thread.user.name);
   const activity = timeAgo(thread.last_activity_at);
   const author = thread.user.username ?? thread.user.name;
   const avatarTone = AVATAR_TONES[thread.user.id % AVATAR_TONES.length];
+
+  const highlightText = (text: string, query?: string | null) => {
+    if (!query || !query.trim()) return text;
+    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+    return text.replace(regex, '<mark class="bg-yellow-200 dark:bg-yellow-800 text-foreground rounded-sm px-0.5">$1</mark>');
+  };
+
+  const highlightedTitle = highlightText(thread.title, searchQuery);
+  const highlightedBody = highlightText(thread.body, searchQuery);
 
   return (
     <li>
@@ -65,9 +76,10 @@ export function ThreadRow({ thread }: Props) {
           </span>
 
           <div className="min-w-0 flex-1">
-            <h2 className="line-clamp-2 text-[15px] leading-snug font-medium text-foreground group-hover:underline underline-offset-4">
-              {thread.title}
-            </h2>
+            <h2 
+              className="line-clamp-2 text-[15px] leading-snug font-medium text-foreground group-hover:underline underline-offset-4"
+              dangerouslySetInnerHTML={{ __html: highlightedTitle }}
+            />
 
             <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               {thread.is_pinned && (
@@ -107,21 +119,90 @@ export function ThreadRow({ thread }: Props) {
         <Link href={`/threads/${thread.slug}`} className="mt-3 mb-3 min-w-0">
           <p
             className="line-clamp-3 text-sm text-muted-foreground leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: thread.body }}
+            dangerouslySetInnerHTML={{ __html: highlightedBody }}
           />
         </Link>
 
-        {/* Image */}
-        {thread.image_url && (
-          <Link href={`/threads/${thread.slug}`} className="mb-3 min-w-0 block">
-            <img
-              src={thread.image_url}
-              alt=""
-              className="max-h-56 w-full rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
-              loading="lazy"
-            />
-          </Link>
-        )}
+        {/* Image / Gallery */}
+        {thread.images && thread.images.length > 0 ? (
+          <div className="mb-3 max-w-xl">
+            <Link
+              href={`/threads/${thread.slug}`}
+              className="block overflow-hidden rounded-xl border border-border/50"
+            >
+              {thread.images.length === 1 ? (
+                <div className="relative aspect-16/9 bg-muted">
+                  <img
+                    src={thread.images[0].image_url}
+                    alt=""
+                    className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                    loading="lazy"
+                  />
+                </div>
+              ) : thread.images.length === 2 ? (
+                <div className="grid grid-cols-2 gap-0.5 bg-border/50">
+                  {thread.images.map((img) => (
+                    <div key={img.id} className="relative aspect-16/9 bg-muted">
+                      <img
+                        src={img.image_url}
+                        alt=""
+                        className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                        loading="lazy"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : thread.images.length === 3 ? (
+                <div className="grid grid-cols-3 gap-0.5 bg-border/50">
+                  {thread.images.map((img) => (
+                    <div key={img.id} className="relative aspect-16/9 bg-muted">
+                      <img
+                        src={img.image_url}
+                        alt=""
+                        className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                        loading="lazy"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-0.5 bg-border/50">
+                  {thread.images.slice(0, 4).map((img, idx) => (
+                    <div key={img.id} className="relative aspect-16/9 bg-muted">
+                      <img
+                        src={img.image_url}
+                        alt=""
+                        className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                        loading="lazy"
+                      />
+                      {idx === 3 && thread.images!.length > 4 && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-base font-bold text-white backdrop-blur-xs">
+                          +{thread.images!.length - 4}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Link>
+          </div>
+        ) : thread.image_url ? (
+          <div className="mb-3 max-w-xl">
+            <Link
+              href={`/threads/${thread.slug}`}
+              className="block overflow-hidden rounded-xl border border-border/50"
+            >
+              <div className="relative aspect-16/9 bg-muted">
+                <img
+                  src={thread.image_url}
+                  alt=""
+                  className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                  loading="lazy"
+                />
+              </div>
+            </Link>
+          </div>
+        ) : null}
 
         {/* Footer: komentar, like, simpan */}
         <div className="mt-auto flex items-center justify-between gap-3 pt-3 border-t border-border/50">

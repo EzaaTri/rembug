@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { useInitials } from '@/hooks/use-initials';
 
@@ -14,6 +16,7 @@ type Thread = {
   slug: string;
   body: string;
   image_url: string | null;
+  images?: { id: number; image_url: string }[];
   is_pinned: boolean;
   is_locked: boolean;
   views_count: number;
@@ -44,11 +47,44 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
     'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
   const initials = getInitials(thread.user.name);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
+
+  // Add ids to headings so TableOfContents can link to them
+  useEffect(() => {
+    const headings = bodyRef.current?.querySelectorAll('h1, h2, h3, h4, h5, h6');
+    if (!headings) return;
+    const seen = new Map<string, number>();
+    headings.forEach((el, index) => {
+      const tagName = el.tagName.toLowerCase();
+      const baseId = slugify(el.textContent || '') || `heading-${index}`;
+      const count = seen.get(baseId) || 0;
+      seen.set(baseId, count + 1);
+      const id = count > 0 ? `${baseId}-${count}` : baseId;
+      el.setAttribute('id', id);
+    });
+  }, [thread.body]);
 
   const handleDelete = () => {
-    if (confirm('Yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan.')) {
-      router.delete(`/threads/${thread.slug}`);
-    }
+    router.delete(`/threads/${thread.slug}`, {
+      onSuccess: () => {
+        toast({
+          title: 'Berhasil!',
+          description: 'Postingan berhasil dihapus.',
+          variant: 'success',
+        });
+      },
+      onError: () => {
+        toast({
+          title: 'Gagal',
+          description: 'Tidak dapat menghapus postingan.',
+          variant: 'destructive',
+        });
+      },
+    });
   };
 
   return (
@@ -106,7 +142,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                     Edit
                   </Button>
                 </Link>
-                <Button variant="outline" size="sm" onClick={handleDelete}>
+                <Button variant="outline" size="sm" onClick={() => setDeleteDialogOpen(true)}>
                   <Trash2 className="size-4" />
                   Hapus
                 </Button>
@@ -118,6 +154,15 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
             </Button>
           </div>
         </div>
+
+        <ConfirmDialog
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+          title="Hapus Postingan"
+          description="Apakah Anda yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan."
+          confirmText="Hapus"
+          onConfirm={handleDelete}
+        />
 
         <div className="mt-6 flex items-center gap-4">
           <div className="flex items-center gap-3">
@@ -169,27 +214,139 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
 
       <Card className="border-border p-6">
         <div
+          ref={bodyRef}
           className="text-foreground/90 whitespace-pre-wrap leading-relaxed"
           dangerouslySetInnerHTML={{ __html: thread.body }}
         />
 
-        {thread.image_url && (
-          <div className="mt-5">
+        {thread.images && thread.images.length > 0 ? (
+          <div className="mt-5 max-w-xl mx-auto w-full">
+            {thread.images.length === 1 ? (
+              <div
+                className="cursor-zoom-in relative aspect-4/3 bg-muted max-w-md"
+                onClick={() => {
+                  setLightboxSrc(thread.images![0].image_url);
+                  setLightboxIndex(0);
+                  setLightboxOpen(true);
+                }}
+              >
+                <img
+                  src={thread.images[0].image_url}
+                  alt=""
+                  className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                  loading="lazy"
+                />
+              </div>
+            ) : thread.images.length === 2 ? (
+              <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-xl border border-border/50">
+                {thread.images.map((img, idx) => (
+                  <div
+                    key={img.id}
+                    className="cursor-zoom-in relative aspect-4/3 bg-muted"
+                    onClick={() => {
+                      setLightboxSrc(img.image_url);
+                      setLightboxIndex(idx);
+                      setLightboxOpen(true);
+                    }}
+                  >
+                    <img
+                      src={img.image_url}
+                      alt=""
+                      className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                      loading="lazy"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : thread.images.length === 3 ? (
+              <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-xl border border-border/50">
+                {thread.images.map((img, idx) => (
+                  <div
+                    key={img.id}
+                    className="cursor-zoom-in relative aspect-4/3 bg-muted"
+                    onClick={() => {
+                      setLightboxSrc(img.image_url);
+                      setLightboxIndex(idx);
+                      setLightboxOpen(true);
+                    }}
+                  >
+                    <img
+                      src={img.image_url}
+                      alt=""
+                      className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                      loading="lazy"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-xl border border-border/50">
+                {thread.images.slice(0, 4).map((img, idx) => (
+                  <div
+                    key={img.id}
+                    className="cursor-zoom-in relative aspect-4/3 bg-muted"
+                    onClick={() => {
+                      setLightboxSrc(img.image_url);
+                      setLightboxIndex(idx);
+                      setLightboxOpen(true);
+                    }}
+                  >
+                    <img
+                      src={img.image_url}
+                      alt=""
+                      className="h-full w-full object-cover transition-opacity hover:opacity-95"
+                      loading="lazy"
+                    />
+                    {idx === 3 && thread.images!.length > 4 && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-base font-bold text-white backdrop-blur-xs">
+                        +{thread.images!.length - 4}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            <ImageLightbox
+              srcs={thread.images.map(i => i.image_url)}
+              currentIndex={lightboxIndex}
+              src={lightboxSrc || thread.images[0]?.image_url}
+              open={lightboxOpen}
+              onClose={() => setLightboxOpen(false)}
+              onIndexChange={(i) => setLightboxIndex(i)}
+            />
+          </div>
+        ) : thread.image_url ? (
+          <div className="mt-5 max-w-xl mx-auto w-full">
             <img
               src={thread.image_url}
               alt=""
-              onClick={() => setLightboxOpen(true)}
-              className="max-h-56 w-full cursor-zoom-in rounded-lg object-cover border border-border/50 transition-opacity hover:opacity-95"
+              onClick={() => {
+                setLightboxSrc(thread.image_url);
+                setLightboxIndex(0);
+                setLightboxOpen(true);
+              }}
+              className="max-h-[380px] w-full cursor-zoom-in rounded-xl object-cover border border-border/50 transition-opacity hover:opacity-95"
               loading="lazy"
             />
             <ImageLightbox
+              srcs={[thread.image_url]}
+              currentIndex={0}
               src={thread.image_url}
               open={lightboxOpen}
               onClose={() => setLightboxOpen(false)}
             />
           </div>
-        )}
+        ) : null}
       </Card>
     </div>
   );
+}
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }

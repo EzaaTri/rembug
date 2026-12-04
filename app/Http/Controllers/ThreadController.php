@@ -8,14 +8,16 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
+use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 class ThreadController extends Controller
 {
     public function index(Request $request): Response
     {
         $threads = Thread::query()
-            ->with(['user:id,name,username', 'tags:id,name,slug'])
-            ->withCount('likes')
+            ->with(['user:id,name,username', 'tags:id,name,slug', 'images:id,thread_id,image_url'])
+            ->withCount(['comments', 'likes'])
             ->when($request->user(), function ($query, $user) {
                 $query->withExists(['likes as is_liked' => fn($q) => $q->where('user_id', $user->id)])
                     ->withExists(['bookmarks as is_bookmarked' => fn($q) => $q->where('user_id', $user->id)]);
@@ -29,8 +31,21 @@ class ThreadController extends Controller
                         ->orWhere('body', 'ILIKE', '%' . $search . '%');
                 });
             })
-            ->orderByDesc('is_pinned')
-            ->orderByDesc('last_activity_at')
+            ->when($request->query('sort') === 'popular', function ($query) {
+                $query->orderByDesc('likes_count')->orderByDesc('views_count');
+            })
+            ->when($request->query('sort') === 'most_commented', function ($query) {
+                $query->orderByDesc(\Illuminate\Support\Facades\DB::raw('(select count(*) from "comments" where "threads"."id" = "comments"."thread_id" and "comments"."deleted_at" is null)'));
+            })
+            ->when($request->query('sort') === 'oldest', function ($query) {
+                $query->orderBy('created_at', 'asc');
+            })
+            ->when($request->query('sort') === 'pinned', function ($query) {
+                $query->where('is_pinned', true)->orderByDesc('last_activity_at');
+            })
+            ->when(!$request->query('sort') || $request->query('sort') === 'latest', function ($query) {
+                $query->orderByDesc('is_pinned')->orderByDesc('last_activity_at');
+            })
             ->paginate(15)
             ->withQueryString();
 
@@ -39,7 +54,68 @@ class ThreadController extends Controller
             'tags' => \App\Models\Tag::select('id', 'name', 'slug')->withCount('threads')->get(),
             'activeTag' => $request->query('tag'),
             'search' => $request->query('search'),
+            'sort' => $request->query('sort', 'latest'),
         ]);
+    }
+
+    public function apiIndex(Request $request)
+    {
+        $threads = Thread::query()
+            ->with(['user:id,name,username', 'tags:id,name,slug', 'images:id,thread_id,image_url'])
+            ->withCount(['comments', 'likes'])
+            ->when($request->user(), function ($query, $user) {
+                $query->withExists(['likes as is_liked' => fn($q) => $q->where('user_id', $user->id)])
+                    ->withExists(['bookmarks as is_bookmarked' => fn($q) => $q->where('user_id', $user->id)]);
+            })
+            ->when($request->query('tag'), function ($query, $tagSlug) {
+                $query->whereHas('tags', fn ($q) => $q->where('slug', $tagSlug));
+            })
+            ->when($request->query('search'), function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'ILIKE', '%' . $search . '%')
+                        ->orWhere('body', 'ILIKE', '%' . $search . '%');
+                });
+            })
+            ->when($request->query('sort') === 'popular', function ($query) {
+                $query->orderByDesc('likes_count')->orderByDesc('views_count');
+            })
+            ->when($request->query('sort') === 'most_commented', function ($query) {
+                $query->orderByDesc(\Illuminate\Support\Facades\DB::raw('(select count(*) from "comments" where "threads"."id" = "comments"."thread_id" and "comments"."deleted_at" is null)'));
+            })
+            ->when($request->query('sort') === 'oldest', function ($query) {
+                $query->orderBy('created_at', 'asc');
+            })
+            ->when($request->query('sort') === 'pinned', function ($query) {
+                $query->where('is_pinned', true)->orderByDesc('last_activity_at');
+            })
+            ->when(!$request->query('sort') || $request->query('sort') === 'latest', function ($query) {
+                $query->orderByDesc('is_pinned')->orderByDesc('last_activity_at');
+            })
+            ->paginate(15);
+
+        return response()->json($threads);
+    }
+
+    public function apiSearch(Request $request)
+    {
+        $search = $request->query('q');
+        $limit = $request->query('limit', 5);
+
+        if (!$search) {
+            return response()->json(['data' => []]);
+        }
+
+        $threads = Thread::query()
+            ->with(['user:id,name,username'])
+            ->where(function ($q) use ($search) {
+                $q->where('title', 'ILIKE', '%' . $search . '%')
+                    ->orWhere('body', 'ILIKE', '%' . $search . '%');
+            })
+            ->latest('last_activity_at')
+            ->limit($limit)
+            ->get();
+
+        return response()->json(['data' => $threads]);
     }
 
     public function profile(Request $request): Response
@@ -77,6 +153,8 @@ class ThreadController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string'],
             'image' => ['nullable', 'image', 'max:2048'],
+            'images' => ['nullable', 'array', 'max:10'],
+            'images.*' => ['image', 'max:2048'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
         ]);
@@ -90,10 +168,21 @@ class ThreadController extends Controller
         $thread = $request->user()->threads()->create([
             'title' => $validated['title'],
             'slug' => Str::slug($validated['title']) . '-' . Str::random(6),
-            'body' => $validated['body'],
+            'body' => $this->sanitizeHtml($validated['body']),
             'image_url' => $imageUrl,
             'last_activity_at' => now(),
         ]);
+
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $index => $file) {
+                $path = $file->store('threads', 'public');
+                $url = Storage::url($path);
+                $thread->images()->create(['image_url' => $url]);
+                if ($index === 0 && !$thread->image_url) {
+                    $thread->update(['image_url' => $url]);
+                }
+            }
+        }
 
         if (!empty($validated['tags'])) {
             $tagIds = [];
@@ -124,7 +213,7 @@ class ThreadController extends Controller
     {
         $this->authorize('update', $thread);
 
-        $thread->load('tags:id,name,slug');
+        $thread->load(['tags:id,name,slug', 'images:id,thread_id,image_url']);
 
         return Inertia::render('threads/edit', [
             'thread' => $thread,
@@ -140,23 +229,50 @@ class ThreadController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string'],
             'image' => ['nullable', 'image', 'max:2048'],
+            'images' => ['nullable', 'array', 'max:10'],
+            'images.*' => ['image', 'max:2048'],
+            'deleted_images' => ['nullable', 'array'],
+            'deleted_images.*' => ['integer'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
         ]);
+
+        // Handle deleted existing images
+        if (!empty($validated['deleted_images'])) {
+            $toDelete = $thread->images()->whereIn('id', $validated['deleted_images'])->get();
+            foreach ($toDelete as $img) {
+                Storage::disk('public')->delete(str_replace('/storage/', '', $img->image_url));
+                $img->delete();
+            }
+        }
 
         $imageUrl = $thread->image_url;
         if ($request->hasFile('image')) {
             // Delete old image if exists
             if ($thread->image_url) {
-                Storage::delete(str_replace('/storage/', '', $thread->image_url));
+                Storage::disk('public')->delete(str_replace('/storage/', '', $thread->image_url));
             }
             $path = $request->file('image')->store('threads', 'public');
             $imageUrl = Storage::url($path);
         }
 
+        if ($request->hasFile('images')) {
+            foreach ($request->file('images') as $file) {
+                $path = $file->store('threads', 'public');
+                $url = Storage::url($path);
+                $thread->images()->create(['image_url' => $url]);
+            }
+        }
+
+        // Sync primary image_url from remaining images if needed
+        $firstImage = $thread->images()->first();
+        if (!$request->hasFile('image')) {
+            $imageUrl = $firstImage ? $firstImage->image_url : null;
+        }
+
         $thread->update([
             'title' => $validated['title'],
-            'body' => $validated['body'],
+            'body' => $this->sanitizeHtml($validated['body']),
             'image_url' => $imageUrl,
             'last_activity_at' => now(),
         ]);
@@ -186,12 +302,28 @@ class ThreadController extends Controller
         $this->authorize('delete', $thread);
 
         if ($thread->image_url) {
-            Storage::delete(str_replace('/storage/', '', $thread->image_url));
+            Storage::disk('public')->delete(str_replace('/storage/', '', $thread->image_url));
+        }
+
+        foreach ($thread->images as $img) {
+            Storage::disk('public')->delete(str_replace('/storage/', '', $img->image_url));
         }
 
         $thread->delete();
 
         return redirect()->route('home');
+    }
+
+    public function uploadImage(Request $request)
+    {
+        $request->validate([
+            'image' => ['required', 'image', 'max:2048'],
+        ]);
+
+        $path = $request->file('image')->store('threads/content', 'public');
+        $url = Storage::url($path);
+
+        return response()->json(['url' => $url]);
     }
 
     public function show(Thread $thread): Response
@@ -201,6 +333,7 @@ class ThreadController extends Controller
         $thread->load([
             'user:id,name,username,avatar',
             'tags:id,name,slug',
+            'images:id,thread_id,image_url',
         ]);
 
         $thread->loadCount('likes');
@@ -240,6 +373,18 @@ class ThreadController extends Controller
         ]);
     }
 
+    private function sanitizeHtml(string $html): string
+    {
+        $config = (new HtmlSanitizerConfig())
+            ->allowSafeElements()
+            ->allowRelativeLinks()
+            ->allowRelativeMedias()
+            ->allowElement('img', ['src', 'alt', 'title', 'class', 'width', 'height']);
+
+        $sanitizer = new HtmlSanitizer($config);
+        return $sanitizer->sanitize($html);
+    }
+
     public function bookmarks(Request $request): Response
     {
         $user = $request->user();
@@ -247,6 +392,7 @@ class ThreadController extends Controller
             ->with([
                 'user:id,name,username,avatar',
                 'tags:id,name,slug',
+                'images:id,thread_id,image_url',
             ])
             ->withCount(['comments', 'likes'])
             ->withExists([

@@ -7,6 +7,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { useInitials } from '@/hooks/use-initials';
 import { usePage, router } from '@inertiajs/react';
@@ -58,8 +60,12 @@ export function CommentTree({
   const [comments, setComments] = useState(initialComments);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [replyingTo, setReplyingTo] = useState<number | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [targetCommentId, setTargetCommentId] = useState<number | null>(null);
   const { auth, csrf_token } = usePage<{ auth: { user: { id: number; name: string } | null }, csrf_token: string }>().props;
   const getInitials = useInitials();
+  const { toast } = useToast();
 
   const toggleExpand = (commentId: number) => {
     setExpanded((prev) => {
@@ -74,11 +80,31 @@ export function CommentTree({
   };
 
   const handleDelete = (commentId: number) => {
-    if (confirm('Apakah Anda yakin ingin menghapus komentar ini?')) {
-      router.delete(`/comments/${commentId}`, {
+    setTargetCommentId(commentId);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (targetCommentId) {
+      router.delete(`/comments/${targetCommentId}`, {
         preserveScroll: true,
+        onSuccess: () => {
+          toast({
+            title: 'Berhasil!',
+            description: 'Komentar berhasil dihapus.',
+            variant: 'success',
+          });
+        },
+        onError: () => {
+          toast({
+            title: 'Gagal',
+            description: 'Tidak dapat menghapus komentar.',
+            variant: 'destructive',
+          });
+        },
       });
     }
+    setDeleteDialogOpen(false);
   };
 
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
@@ -103,9 +129,52 @@ export function CommentTree({
       );
       setEditingCommentId(null);
       setEditingBody('');
+      toast({
+        title: 'Berhasil!',
+        description: 'Komentar berhasil diperbarui.',
+        variant: 'success',
+      });
     } catch {
-      alert('Gagal memperbarui komentar.');
+      toast({
+        title: 'Gagal',
+        description: 'Tidak dapat memperbarui komentar.',
+        variant: 'destructive',
+      });
     }
+  };
+
+  const handleReport = async (commentId: number) => {
+    setTargetCommentId(commentId);
+    setReportDialogOpen(true);
+  };
+
+  const confirmReport = async () => {
+    if (!auth?.user || !csrf_token || !targetCommentId) return;
+    
+    try {
+      const res = await fetch(`/comments/${targetCommentId}/report`, {
+        method: 'POST',
+        headers: {
+          'X-CSRF-TOKEN': csrf_token,
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast({
+        title: 'Berhasil!',
+        description: 'Komentar telah dilaporkan.',
+        variant: 'success',
+      });
+    } catch (e) {
+      console.error('Report error', e);
+      toast({
+        title: 'Gagal',
+        description: 'Tidak dapat melaporkan komentar.',
+        variant: 'destructive',
+      });
+    }
+    setReportDialogOpen(false);
   };
 
   const toggleLike = async (commentId: number) => {
@@ -157,28 +226,6 @@ export function CommentTree({
       console.error('Like comment error', e);
       // Revert on error
       setComments(prev => updateComment(prev));
-    }
-  };
-
-  const handleReport = async (commentId: number) => {
-    if (!auth?.user || !csrf_token) return;
-    
-    if (confirm('Apakah Anda yakin ingin melaporkan komentar ini?')) {
-      try {
-        const res = await fetch(`/comments/${commentId}/report`, {
-          method: 'POST',
-          headers: {
-            'X-CSRF-TOKEN': csrf_token,
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-          },
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        alert('Komentar telah dilaporkan.');
-      } catch (e) {
-        console.error('Report error', e);
-        alert('Gagal melaporkan komentar.');
-      }
     }
   };
 
@@ -370,6 +417,24 @@ export function CommentTree({
           </div>
         );
       })}
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        title="Hapus Komentar"
+        description="Apakah Anda yakin ingin menghapus komentar ini? Tindakan ini tidak bisa dibatalkan."
+        confirmText="Hapus"
+        onConfirm={confirmDelete}
+      />
+      
+      <ConfirmDialog
+        open={reportDialogOpen}
+        onOpenChange={setReportDialogOpen}
+        title="Laporkan Komentar"
+        description="Apakah Anda yakin ingin melaporkan komentar ini?"
+        confirmText="Laporkan"
+        onConfirm={confirmReport}
+      />
     </div>
   );
 }

@@ -5,6 +5,8 @@ import StarterKit from '@tiptap/starter-kit';
 import { Bold, Italic } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { usePage } from '@inertiajs/react';
+
 type Props = {
   value: string;
   onChange: (html: string) => void;
@@ -13,12 +15,15 @@ type Props = {
 };
 
 export function RichTextEditor({ value, onChange, className = '', disabled = false }: Props) {
+  const { csrf_token } = usePage().props as { csrf_token?: string };
   const isSyncing = useRef(false);
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
 
   const editor = useEditor({
-    extensions: [StarterKit],
+    extensions: [
+      StarterKit,
+    ],
     content: value,
     editorProps: {
       attributes: {

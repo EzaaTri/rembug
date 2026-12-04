@@ -11,6 +11,8 @@ use App\Http\Controllers\CommentReportController;
 use App\Http\Controllers\NotificationsController;
 
 Route::get('/', [ThreadController::class, 'index'])->name('home');
+Route::get('/api/threads/search', [\App\Http\Controllers\ThreadController::class, 'apiSearch']);
+Route::get('/api/threads', [\App\Http\Controllers\ThreadController::class, 'apiIndex']);
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/profile', [ThreadController::class, 'profile'])->name('profile');
@@ -25,6 +27,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/threads/{thread}/edit', [ThreadController::class, 'edit'])->name('threads.edit');
     Route::put('/threads/{thread}', [ThreadController::class, 'update'])->name('threads.update');
     Route::delete('/threads/{thread}', [ThreadController::class, 'destroy'])->name('threads.destroy');
+    Route::post('/threads/upload-image', [ThreadController::class, 'uploadImage'])->name('threads.upload-image');
 
     Route::post('/threads/{thread}/comments', [CommentController::class, 'store'])->name('threads.comments.store');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');

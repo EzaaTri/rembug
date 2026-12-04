@@ -3,12 +3,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
-import { FormEventHandler, useRef, useState } from 'react';
-import { ImageIcon, X, Plus, ArrowLeft, Save } from 'lucide-react';
+import { TagInput, type Tag } from '@/components/ui/tag-input';
+import { ImageLightbox } from '@/components/ui/image-lightbox';
+import { useToast } from '@/components/ui/toast';
+import { FormEventHandler, useRef, useState, useEffect } from 'react';
+import { ImageIcon, X, ArrowLeft, Save, Plus } from 'lucide-react';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
-import { cn } from '@/lib/utils';
 
-type Tag = { id: number; name: string; slug: string };
+type ThreadImage = {
+  id: number;
+  image_url: string;
+};
+
 type Thread = {
   id: number;
   title: string;
@@ -16,6 +22,7 @@ type Thread = {
   slug: string;
   image_url: string | null;
   tags: Tag[];
+  images: ThreadImage[];
 };
 
 type Props = {
@@ -23,61 +30,133 @@ type Props = {
   tags: Tag[];
 };
 
-export default function Edit({ thread, tags }: Props) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(thread.image_url);
-  const [tagInput, setTagInput] = useState('');
+type ImagePreview = {
+  id: string;
+  url: string;
+  file?: File;
+  existingId?: number;
+};
 
-  const { data, setData, put, processing, errors } = useForm({
+export default function Edit({ thread, tags }: Props) {
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imagePreviews, setImagePreviews] = useState<ImagePreview[]>([]);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const autoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const { data, setData, post, processing, errors } = useForm({
+    _method: 'PUT',
     title: thread.title,
     body: thread.body,
-    image: null as File | null,
+    images: [] as File[],
+    deleted_images: [] as number[],
     tags: thread.tags.map((t) => t.name),
   });
 
+  // Initialize previews from existing images
+  useEffect(() => {
+    const existing = thread.images.map(img => ({
+      id: `existing-${img.id}`,
+      url: img.image_url,
+      existingId: img.id
+    }));
+    setImagePreviews(existing);
+  }, [thread.images]);
+
+  // Auto-save to localStorage with debounce
+  useEffect(() => {
+    if (autoSaveTimeoutRef.current) {
+      clearTimeout(autoSaveTimeoutRef.current);
+    }
+
+    setAutoSaveStatus('saving');
+    autoSaveTimeoutRef.current = setTimeout(() => {
+      localStorage.setItem(
+        `thread_draft_edit_${thread.slug}`,
+        JSON.stringify({
+          title: data.title,
+          body: data.body,
+          tags: data.tags,
+        })
+      );
+      setAutoSaveStatus('saved');
+      setTimeout(() => setAutoSaveStatus('idle'), 2000);
+    }, 1000);
+
+    return () => {
+      if (autoSaveTimeoutRef.current) {
+        clearTimeout(autoSaveTimeoutRef.current);
+      }
+    };
+  }, [data, thread.slug]);
+
   const submit: FormEventHandler = (e) => {
     e.preventDefault();
-    put(`/threads/${thread.slug}`, {
-      forceFormData: data.image instanceof File,
+    // Using post with _method PUT because of Laravel's FormData limitation with PUT/PATCH
+    post(`/threads/${thread.slug}`, {
+      forceFormData: true,
+      onSuccess: () => {
+        localStorage.removeItem(`thread_draft_edit_${thread.slug}`);
+        toast({
+          title: 'Berhasil!',
+          description: 'Postingan berhasil diperbarui.',
+          variant: 'success',
+        });
+      },
+      onError: (errs) => {
+        const firstErr = Object.values(errs)[0];
+        toast({
+          title: 'Gagal',
+          description: Array.isArray(firstErr) ? firstErr[0] : String(firstErr),
+          variant: 'destructive',
+        });
+      },
     });
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setData('image', file);
-      setPreviewUrl(URL.createObjectURL(file));
+  const handleImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const validFiles: File[] = [];
+    for (const file of files) {
+      if (file.size > 2 * 1024 * 1024) {
+        toast({
+          title: 'Ukuran Terlalu Besar',
+          description: `File ${file.name} melebihi batas maksimal 2MB.`,
+          variant: 'destructive',
+        });
+      } else {
+        validFiles.push(file);
+      }
     }
+
+    if (validFiles.length > 0) {
+      setData('images', [...data.images, ...validFiles]);
+      const newPreviews = validFiles.map(file => ({
+        id: Math.random().toString(36).substring(7),
+        url: URL.createObjectURL(file),
+        file
+      }));
+      setImagePreviews(prev => [...prev, ...newPreviews]);
+    }
+
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const removeImage = () => {
-    setData('image', null);
-    setPreviewUrl(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+  const removeImage = (index: number) => {
+    const preview = imagePreviews[index];
+    
+    if (preview.existingId) {
+      setData('deleted_images', [...data.deleted_images, preview.existingId]);
+    } else if (preview.file) {
+      const updatedFiles = data.images.filter(f => f !== preview.file);
+      setData('images', updatedFiles);
     }
-  };
 
-  const addTag = (tagName: string) => {
-    const trimmed = tagName.trim();
-    if (trimmed && !data.tags.includes(trimmed)) {
-      setData('tags', [...data.tags, trimmed]);
-    }
-    setTagInput('');
-  };
-
-  const removeTag = (tagToRemove: string) => {
-    setData(
-      'tags',
-      data.tags.filter((t) => t !== tagToRemove),
-    );
-  };
-
-  const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      addTag(tagInput);
-    }
+    setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
   return (
@@ -101,6 +180,14 @@ export default function Edit({ thread, tags }: Props) {
           <p className="text-muted-foreground mt-1 text-sm">
             Perbarui judul, isi, tag, atau gambar postingan Anda.
           </p>
+          <div className="text-right">
+            {autoSaveStatus === 'saving' && (
+              <p className="text-xs text-muted-foreground">Menyimpan...</p>
+            )}
+            {autoSaveStatus === 'saved' && (
+              <p className="text-xs text-green-600 dark:text-green-400">✓ Tersimpan</p>
+            )}
+          </div>
         </div>
 
         <div className="rounded-xl bg-card p-6 shadow-sm sm:p-8">
@@ -134,124 +221,75 @@ export default function Edit({ thread, tags }: Props) {
             </div>
 
             {/* Image Upload */}
-            <div>
-              <Label className="mb-2 block text-sm font-semibold">Gambar (Opsional)</Label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-                className="hidden"
-              />
-              {previewUrl ? (
-                <div className="relative">
-                  <img
-                    src={previewUrl}
-                    alt="Preview gambar"
-                    className="max-h-64 w-full rounded-lg border border-border object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={removeImage}
-                    className="absolute top-2 right-2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80"
-                    title="Hapus gambar"
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold">Lampiran Gambar</Label>
+              
+              <div className="flex flex-wrap gap-4 mt-2">
+                {imagePreviews.map((preview, index) => (
+                  <div 
+                    key={preview.id} 
+                    className="relative h-24 w-24 cursor-zoom-in group"
+                    onClick={() => {
+                      setLightboxSrc(preview.url);
+                      setLightboxOpen(true);
+                    }}
                   >
-                    <X className="size-4" />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
+                    <img 
+                      src={preview.url} 
+                      alt="Preview" 
+                      className="h-full w-full rounded-lg border object-cover shadow-sm transition-opacity hover:opacity-95" 
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeImage(index);
+                      }}
+                      className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white shadow-md hover:bg-destructive/90 transition-colors"
+                      title="Hapus gambar"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+                
+                <div 
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-input bg-muted/30 text-muted-foreground transition-colors hover:bg-muted/50"
+                  className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 p-2 transition-colors hover:border-muted-foreground/50 hover:bg-muted/50"
                 >
-                  <ImageIcon className="size-6" />
-                  <span className="text-sm font-medium">Klik untuk pilih gambar</span>
-                  <span className="text-xs">Maks. 2MB · JPG, PNG, WEBP</span>
-                </button>
-              )}
-              {errors.image && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.image}</p>}
+                  <Plus className="h-6 w-6 text-muted-foreground" />
+                </div>
+              </div>
+
+              <ImageLightbox
+                src={lightboxSrc || ''}
+                open={lightboxOpen}
+                onClose={() => setLightboxOpen(false)}
+              />
+              
+              <input
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept="image/*"
+                multiple
+                onChange={handleImagesChange}
+              />
+              {errors.images && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.images}</p>}
             </div>
 
-            {/* Tags Manual Input */}
+            {/* Tags Input with Autocomplete */}
             <div>
               <Label className="mb-2 block text-sm font-semibold">Tag / Topik</Label>
               <p className="text-muted-foreground mb-3 text-xs">
-                Ketik tag lalu tekan Enter atau pilih dari tag yang tersedia di bawah.
+                Ketik tag lalu tekan Enter atau pilih dari saran / tag populer.
               </p>
-
-              <div className="flex gap-2 mb-3">
-                <Input
-                  type="text"
-                  placeholder="Ketik tag baru (misal: javascript, tips, karir)..."
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={handleTagKeyDown}
-                  className="h-10 flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => addTag(tagInput)}
-                  className="h-10 px-4"
-                >
-                  <Plus className="size-4 mr-1" />
-                  Tambah
-                </Button>
-              </div>
-
-              {data.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mb-3 p-3 rounded-lg border bg-muted/30">
-                  {data.tags.map((tagName) => (
-                    <span
-                      key={tagName}
-                      className="inline-flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-1 text-xs font-medium"
-                    >
-                      #{tagName}
-                      <button
-                        type="button"
-                        onClick={() => removeTag(tagName)}
-                        className="hover:opacity-75 focus:outline-none"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {tags.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Tag Populer:</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {tags.map((tag) => {
-                      const isSelected = data.tags.includes(tag.name);
-                      return (
-                        <button
-                          key={tag.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              removeTag(tag.name);
-                            } else {
-                              addTag(tag.name);
-                            }
-                          }}
-                          className={cn(
-                            'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'border-border bg-background hover:bg-muted',
-                          )}
-                        >
-                          #{tag.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              {errors.tags && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.tags}</p>}
+              <TagInput
+                tags={data.tags}
+                availableTags={tags}
+                onChange={(newTags) => setData('tags', newTags)}
+                error={errors.tags}
+              />
             </div>
 
             <div className="flex items-center justify-end gap-3 border-t pt-6">

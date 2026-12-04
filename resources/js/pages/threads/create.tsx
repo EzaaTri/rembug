@@ -3,72 +3,147 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
-import { FormEventHandler, useRef, useState } from 'react';
-import { ImageIcon, X, Plus, ArrowLeft } from 'lucide-react';
+import { TagInput, type Tag } from '@/components/ui/tag-input';
+import { ImageLightbox } from '@/components/ui/image-lightbox';
+import { useToast } from '@/components/ui/toast';
+import { FormEventHandler, useRef, useState, useEffect } from 'react';
+import { ImageIcon, X, ArrowLeft, Plus } from 'lucide-react';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
-import { cn } from '@/lib/utils';
-
-type Tag = { id: number; name: string; slug: string };
 
 type Props = {
   tags: Tag[];
 };
 
+type ImagePreview = {
+  id: string;
+  url: string;
+  file?: File;
+};
+
 export default function Create({ tags }: Props) {
+  const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [tagInput, setTagInput] = useState('');
+  const [imagePreviews, setImagePreviews] = useState<ImagePreview[]>([]);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const autoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data, setData, post, processing, errors } = useForm({
     title: '',
     body: '',
-    image: null as File | null,
+    images: [] as File[],
     tags: [] as string[],
   });
+
+  // Load draft from localStorage on mount
+  useEffect(() => {
+    const draft = localStorage.getItem('thread_draft_create');
+    if (draft) {
+      try {
+        const parsed = JSON.parse(draft);
+        setData({
+          title: parsed.title || '',
+          body: parsed.body || '',
+          images: [],
+          tags: parsed.tags || [],
+        });
+      } catch (e) {
+        console.error('Failed to parse draft:', e);
+      }
+    }
+  }, []);
+
+  // Auto-save to localStorage with debounce
+  useEffect(() => {
+    if (autoSaveTimeoutRef.current) {
+      clearTimeout(autoSaveTimeoutRef.current);
+    }
+
+    setAutoSaveStatus('saving');
+    autoSaveTimeoutRef.current = setTimeout(() => {
+      localStorage.setItem(
+        'thread_draft_create',
+        JSON.stringify({
+          title: data.title,
+          body: data.body,
+          tags: data.tags,
+        })
+      );
+      setAutoSaveStatus('saved');
+      setTimeout(() => setAutoSaveStatus('idle'), 2000);
+    }, 1000);
+
+    return () => {
+      if (autoSaveTimeoutRef.current) {
+        clearTimeout(autoSaveTimeoutRef.current);
+      }
+    };
+  }, [data]);
 
   const submit: FormEventHandler = (e) => {
     e.preventDefault();
     post('/threads', {
-      forceFormData: data.image instanceof File,
+      forceFormData: true,
+      onSuccess: () => {
+        localStorage.removeItem('thread_draft_create');
+        toast({
+          title: 'Berhasil!',
+          description: 'Postingan berhasil dipublikasikan.',
+          variant: 'success',
+        });
+      },
+      onError: (errs) => {
+        const firstErr = Object.values(errs)[0] || 'Terjadi kesalahan saat mempublikasikan.';
+        toast({
+          title: 'Gagal',
+          description: Array.isArray(firstErr) ? firstErr[0] : String(firstErr),
+          variant: 'destructive',
+        });
+      },
     });
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setData('image', file);
-      setPreviewUrl(URL.createObjectURL(file));
-    }
-  };
+  const handleImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || [] );
+    if (files.length === 0) return;
 
-  const removeImage = () => {
-    setData('image', null);
-    setPreviewUrl(null);
+    // Validate size < 2MB each
+    const validFiles: File[] = [];
+    for (const file of files) {
+      if (file.size > 2 * 1024 * 1024) {
+        toast({
+          title: 'Ukuran Terlalu Besar',
+          description: `File ${file.name} melebihi batas maksimal 2MB.`,
+          variant: 'destructive',
+        });
+      } else {
+        validFiles.push(file);
+      }
+    }
+
+    if (validFiles.length > 0) {
+      const newImages = [...data.images, ...validFiles];
+      setData('images', newImages);
+
+      const newPreviews = validFiles.map((file) => ({
+        id: Math.random().toString(36).substring(7),
+        url: URL.createObjectURL(file),
+        file,
+      }));
+      setImagePreviews((prev) => [...prev, ...newPreviews]);
+    }
+
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
 
-  const addTag = (tagName: string) => {
-    const trimmed = tagName.trim();
-    if (trimmed && !data.tags.includes(trimmed)) {
-      setData('tags', [...data.tags, trimmed]);
-    }
-    setTagInput('');
-  };
-
-  const removeTag = (tagToRemove: string) => {
-    setData(
-      'tags',
-      data.tags.filter((t) => t !== tagToRemove),
-    );
-  };
-
-  const handleTagKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      addTag(tagInput);
-    }
+  const removeImage = (index: number) => {
+    const updatedImages = data.images.filter((_, i) => i !== index);
+    const updatedPreviews = imagePreviews.filter((_, i) => i !== index);
+    setData('images', updatedImages);
+    setImagePreviews(updatedPreviews);
   };
 
   return (
@@ -93,6 +168,14 @@ export default function Create({ tags }: Props) {
             <p className="text-muted-foreground mt-1 text-sm">
               Bagikan pemikiran, pertanyaan, atau topik menarik kepada komunitas.
             </p>
+          </div>
+          <div className="text-right">
+            {autoSaveStatus === 'saving' && (
+              <p className="text-xs text-muted-foreground">Menyimpan...</p>
+            )}
+            {autoSaveStatus === 'saved' && (
+              <p className="text-xs text-green-600 dark:text-green-400">✓ Tersimpan</p>
+            )}
           </div>
         </div>
 
@@ -126,129 +209,61 @@ export default function Create({ tags }: Props) {
             {errors.body && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.body}</p>}
             </div>
 
-            {/* Tags Manual Input */}
+            {/* Tags Input with Autocomplete */}
             <div>
               <Label className="mb-2 block text-sm font-semibold">
                 Tag / Topik
               </Label>
               <p className="text-muted-foreground mb-3 text-xs">
-                Ketik tag lalu tekan Enter atau pilih dari tag yang tersedia di bawah.
+                Ketik tag lalu tekan Enter atau pilih dari saran / tag populer.
               </p>
-              
-              <div className="flex gap-2 mb-3">
-                <Input
-                  type="text"
-                  placeholder="Ketik tag baru (misal: javascript, tips, karir)..."
-                  value={tagInput}
-                  onChange={(e) => setTagInput(e.target.value)}
-                  onKeyDown={handleTagKeyDown}
-                  className="h-10 flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => addTag(tagInput)}
-                  className="h-10 px-4"
-                >
-                  <Plus className="size-4 mr-1" />
-                  Tambah
-                </Button>
-              </div>
-
-              {/* Selected Tags */}
-              {data.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mb-3 p-3 rounded-lg border bg-muted/30">
-                  {data.tags.map((tagName) => (
-                    <span
-                      key={tagName}
-                      className="inline-flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-1 text-xs font-medium"
-                    >
-                      #{tagName}
-                      <button
-                        type="button"
-                        onClick={() => removeTag(tagName)}
-                        className="hover:opacity-75 focus:outline-none"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Suggested Tags from DB */}
-              {tags.length > 0 && (
-                <div className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">Tag Populer:</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {tags.map((tag) => {
-                      const isSelected = data.tags.includes(tag.name);
-                      return (
-                        <button
-                          key={tag.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              removeTag(tag.name);
-                            } else {
-                              addTag(tag.name);
-                            }
-                          }}
-                          className={cn(
-                            'rounded-full px-2.5 py-1 text-xs font-medium border transition-colors',
-                            isSelected
-                              ? 'bg-primary text-primary-foreground border-primary'
-                              : 'bg-muted text-muted-foreground border-border hover:bg-muted/80',
-                          )}
-                        >
-                          #{tag.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-              {errors.tags && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.tags}</p>}
+              <TagInput
+                tags={data.tags}
+                availableTags={tags}
+                onChange={(newTags) => setData('tags', newTags)}
+                error={errors.tags}
+              />
             </div>
 
             {/* Image Upload Area */}
             <div className="space-y-2">
-              <Label className="text-sm font-semibold">Lampiran Gambar (Opsional)</Label>
+              <Label className="text-sm font-semibold">Lampiran Gambar</Label>
               
-              {previewUrl ? (
-                <div className="relative mt-2 inline-block">
-                  <img 
-                    src={previewUrl} 
-                    alt="Preview" 
-                    className="max-h-72 rounded-lg border object-cover shadow-sm" 
-                  />
-                  <button
-                    type="button"
-                    onClick={removeImage}
-                    className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-destructive text-white shadow-md hover:bg-destructive/90 transition-colors"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : (
+              <div className="flex flex-wrap gap-4 mt-2">
+                {imagePreviews.map((preview, index) => (
+                  <div key={preview.id} className="relative h-24 w-24">
+                    <img 
+                      src={preview.url} 
+                      alt="Preview" 
+                      className="h-full w-full rounded-lg border object-cover shadow-sm" 
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeImage(index)}
+                      className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white shadow-md hover:bg-destructive/90 transition-colors"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+                
                 <div 
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 p-8 transition-colors hover:border-muted-foreground/50 hover:bg-muted/50"
+                  className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 p-2 transition-colors hover:border-muted-foreground/50 hover:bg-muted/50"
                 >
-                  <ImageIcon className="mb-2 h-8 w-8 text-muted-foreground" />
-                  <p className="text-sm font-medium text-muted-foreground">Klik untuk upload atau seret gambar ke sini</p>
-                  <p className="mt-1 text-xs text-muted-foreground/70">PNG, JPG atau WEBP (Maks. 2MB)</p>
+                  <Plus className="h-6 w-6 text-muted-foreground" />
                 </div>
-              )}
+              </div>
               
               <input
                 type="file"
                 ref={fileInputRef}
                 className="hidden"
                 accept="image/*"
-                onChange={handleImageChange}
+                multiple
+                onChange={handleImagesChange}
               />
-              {errors.image && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.image}</p>}
+              {errors.images && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.images}</p>}
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t pt-6">
