@@ -120,7 +120,7 @@ class ThreadController extends Controller
 
     public function profile(Request $request): Response
     {
-        $user = $request->user()->loadCount(['threads', 'comments']);
+        $user = $request->user()->loadCount(['threads', 'comments', 'likedThreads', 'bookmarkedThreads']);
 
         $threads = $user->threads()
             ->with('tags:id,name,slug')
@@ -131,10 +131,14 @@ class ThreadController extends Controller
         $stats = [
             'threads_count' => $user->threads_count,
             'comments_count' => $user->comments_count,
+            'likes_count' => $user->liked_threads_count,
+            'bookmarks_count' => $user->bookmarked_threads_count,
             'total_views' => $user->threads()->sum('views_count'),
+            'member_since' => $user->created_at->format('F Y'),
         ];
 
         return Inertia::render('profile', [
+            'user' => $user,
             'threads' => $threads,
             'stats' => $stats,
         ]);
