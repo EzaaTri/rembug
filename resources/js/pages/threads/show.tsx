@@ -163,15 +163,11 @@ export default function Show({ thread }: Props) {
                 </div>
               </div>
               <div className="border-t border-border/50 pt-4 text-xs text-muted-foreground space-y-2">
-                <div className="flex justify-between">
-                  <span>Dibuat pada</span>
-                  <span className="text-foreground">{formatDate(thread.created_at)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Dilihat</span>
-                  <span className="text-foreground">{thread.views_count} kali</span>
-                </div>
-              </div>
+                    <div className="flex justify-between">
+                      <span>Dibuat pada</span>
+                      <span className="text-foreground">{formatDate(thread.created_at)}</span>
+                    </div>
+                  </div>
             </div>
 
             {thread.tags && thread.tags.length > 0 && (

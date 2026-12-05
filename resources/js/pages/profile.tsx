@@ -5,9 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     MessageSquare,
-    Eye,
-    Heart,
-    Bookmark,
     Settings,
     FileText,
     CalendarDays,
@@ -20,7 +17,6 @@ type Thread = {
     title: string;
     slug: string;
     comments_count: number;
-    views_count: number;
     tags?: { id: number; name: string; slug: string }[];
 };
 
@@ -127,30 +123,6 @@ export default function Profile({ threads, user, stats }: Props) {
                     </div>
                 </div>
 
-                {/* Stats Grid */}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                    {[
-                        { label: 'Postingan', value: stats.threads_count, icon: FileText },
-                        { label: 'Komentar', value: stats.comments_count, icon: MessageSquare },
-                        { label: 'Like', value: stats.likes_count, icon: Heart },
-                        { label: 'Simpan', value: stats.bookmarks_count, icon: Bookmark },
-                        { label: 'Dilihat', value: stats.total_views, icon: Eye },
-                    ].map((item) => (
-                        <div
-                            key={item.label}
-                            className="rounded-xl border border-border/60 bg-card p-4"
-                        >
-                            <div className="flex items-center gap-2 text-muted-foreground">
-                                <item.icon className="size-4" />
-                                <span className="text-xs font-medium">{item.label}</span>
-                            </div>
-                            <div className="mt-2 text-2xl font-bold tabular-nums tracking-tight">
-                                {item.value}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
                 {/* Postingan Saya */}
                 <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
                     <div className="flex items-center justify-between border-b border-border/60 px-5 py-4 sm:px-6">
@@ -209,10 +181,6 @@ export default function Profile({ threads, user, stats }: Props) {
                                             <span className="flex items-center gap-1">
                                                 <MessageSquare className="size-3" />
                                                 {thread.comments_count}
-                                            </span>
-                                            <span className="flex items-center gap-1">
-                                                <Eye className="size-3" />
-                                                {thread.views_count}
                                             </span>
                                         </div>
                                     </div>

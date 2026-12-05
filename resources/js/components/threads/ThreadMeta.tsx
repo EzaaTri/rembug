@@ -197,10 +197,6 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
 
           <div className="ml-auto flex items-center gap-4">
             <div className="flex items-center gap-1.5 text-sm">
-              <Eye className="text-muted-foreground size-4" />
-              <span>{thread.views_count.toLocaleString('id-ID')}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-sm">
               <MessageSquare className="text-muted-foreground size-4" />
               <span>{thread.comments_count.toLocaleString('id-ID')}</span>
             </div>
