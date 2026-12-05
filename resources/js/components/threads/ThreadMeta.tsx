@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Eye, Lock, Pin, Share2, Edit, Trash2, Heart, Bookmark } from 'lucide-react';
+import { Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
@@ -19,8 +19,9 @@ type Thread = {
   images?: { id: number; image_url: string }[];
   is_pinned: boolean;
   is_locked: boolean;
-  likes_count: number;
+  views_count: number;
   comments_count: number;
+  votes_count: number;
   last_activity_at: string | null;
   created_at: string;
   user: {
@@ -192,20 +193,6 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                 {relativeTime(thread.created_at)}
               </time>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium ring-offset-background transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:bg-accent hover:text-accent-foreground h-9 rounded-md px-3 text-xs text-destructive"
-            >
-              <Heart className="size-4 fill-current" />
-              <span className="ml-1">{thread.likes_count}</span>
-            </button>
-            <button
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium ring-offset-background transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 hover:bg-accent h-9 rounded-md px-3 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Bookmark className="size-4" />
-            </button>
           </div>
         </div>
       </div>
