@@ -26,6 +26,7 @@ class User extends Authenticatable
         'password',
         'avatar',
         'bio',
+        'email_verified_at',
     ];
 
     /**

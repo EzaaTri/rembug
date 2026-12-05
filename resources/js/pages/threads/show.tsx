@@ -1,4 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
+import { Check, Share2 } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/components/ui/toast';
 import { TableOfContents } from '@/components/ui/table-of-contents';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
 import { ThreadMeta } from '@/components/threads/ThreadMeta';
@@ -79,6 +83,27 @@ function relativeTime(value: string): string {
 
 export default function Show({ thread }: Props) {
   const topLevelComments = thread.comments.filter((c) => !c.parent_id);
+  const { toast } = useToast();
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      toast({
+        title: 'Tautan disalin',
+        description: 'Tautan postingan berhasil disalin ke clipboard.',
+        variant: 'success',
+      });
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast({
+        title: 'Gagal menyalin',
+        description: 'Tidak dapat menyalin tautan.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   return (
     <WithSidebarLayout>
@@ -95,7 +120,7 @@ export default function Show({ thread }: Props) {
 
             <TableOfContents body={thread.body} className="mb-8" />
 
-            {/* Footer: like, bookmark di bawah isi */}
+            {/* Footer: like, bookmark, bagikan di bawah isi */}
             <div className="mb-10 flex items-center justify-between gap-3 pt-5 border-t border-border/50">
               <ThreadActions
                 threadSlug={thread.slug}
@@ -103,6 +128,10 @@ export default function Show({ thread }: Props) {
                 likesCount={thread.likes_count ?? 0}
                 isBookmarked={thread.is_bookmarked ?? false}
               />
+              <Button variant="outline" size="sm" onClick={handleCopyLink} className="ml-auto">
+                {copied ? <Check className="size-4 text-emerald-500" /> : <Share2 className="size-4" />}
+                {copied ? 'Tautan disalin' : 'Bagikan'}
+              </Button>
             </div>
 
             <section className="mb-10">

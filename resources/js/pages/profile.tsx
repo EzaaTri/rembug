@@ -1,15 +1,25 @@
 import SimpleLayout from '@/layouts/simple-layout';
 import { type SharedData } from '@/types';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useToast } from '@/components/ui/toast';
 import {
     MessageSquare,
     Settings,
     FileText,
     CalendarDays,
-    BadgeCheck,
     ChevronRight,
+    MoreVertical,
+    Trash2,
 } from 'lucide-react';
 
 type Thread = {
@@ -45,6 +55,30 @@ type Props = {
 export default function Profile({ threads, user, stats }: Props) {
     const { auth } = usePage<SharedData>().props;
     const currentUser = user ?? auth?.user ?? null;
+    const { toast } = useToast();
+    const [threadToDelete, setThreadToDelete] = useState<Thread | null>(null);
+
+    const handleDeleteThread = () => {
+        if (!threadToDelete) return;
+        router.delete(`/threads/${threadToDelete.slug}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setThreadToDelete(null);
+                toast({
+                    title: 'Berhasil!',
+                    description: 'Postingan berhasil dihapus.',
+                    variant: 'success',
+                });
+            },
+            onError: () => {
+                toast({
+                    title: 'Gagal',
+                    description: 'Tidak dapat menghapus postingan.',
+                    variant: 'destructive',
+                });
+            },
+        });
+    };
 
     if (!currentUser) {
         return (
@@ -73,8 +107,8 @@ export default function Profile({ threads, user, stats }: Props) {
 
             <div className="flex h-full flex-1 flex-col gap-6 p-4 sm:p-6">
                 {/* Cover Photo */}
-                <div className="relative h-36 sm:h-44 w-full overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500">
-                    <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_25%_40%,rgba(255,255,255,0.4),transparent_50%),radial-gradient(circle_at_75%_60%,rgba(255,255,255,0.3),transparent_40%)]" />
+                <div className="relative h-36 sm:h-44 w-full overflow-hidden rounded-2xl bg-slate-800">
+                    <div className="absolute inset-0 bg-[repeating-linear-gradient(45deg,transparent,transparent_10px,rgba(255,255,255,0.03)_10px,rgba(255,255,255,0.03)_20px)]" />
                     <div className="absolute inset-0 flex items-end justify-end p-3">
                         <Button asChild variant="secondary" size="sm" className="shadow-sm">
                             <Link href="/settings/profile" className="flex items-center gap-1.5">
@@ -101,9 +135,6 @@ export default function Profile({ threads, user, stats }: Props) {
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h1 className="text-2xl font-bold sm:text-3xl">{currentUser.name}</h1>
-                                {currentUser.email_verified_at && (
-                                    <BadgeCheck className="size-5 text-blue-500" aria-label="Terverifikasi" />
-                                )}
                             </div>
                             <p className="mt-0.5 text-sm text-muted-foreground">
                                 @{currentUser.username || currentUser.email}
@@ -184,22 +215,44 @@ export default function Profile({ threads, user, stats }: Props) {
                                             </span>
                                         </div>
                                     </div>
-                                    <Button
-                                        asChild
-                                        variant="ghost"
-                                        size="sm"
-                                        className="shrink-0 text-muted-foreground/50 group-hover:text-foreground"
-                                    >
-                                        <Link href={`/threads/${thread.slug}`} aria-label={`Buka ${thread.title}`}>
-                                            <ChevronRight className="size-4" />
-                                        </Link>
-                                    </Button>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+                                                aria-label={`Opsi untuk ${thread.title}`}
+                                            >
+                                                <MoreVertical className="size-4" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuItem
+                                                onClick={() => setThreadToDelete(thread)}
+                                                className="text-destructive focus:text-destructive flex items-center gap-2 cursor-pointer"
+                                            >
+                                                <Trash2 className="size-4" />
+                                                Hapus
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </div>
                             ))}
                         </div>
                     )}
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={threadToDelete !== null}
+                onOpenChange={(open) => {
+                    if (!open) setThreadToDelete(null);
+                }}
+                title="Hapus Postingan"
+                description="Apakah Anda yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan."
+                confirmText="Hapus"
+                onConfirm={handleDeleteThread}
+            />
         </SimpleLayout>
     );
 }

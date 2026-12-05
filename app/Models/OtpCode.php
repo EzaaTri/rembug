@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class OtpCode extends Model
+{
+    use HasFactory;
+
+    protected $guarded = [];
+
+    protected $casts = [
+        'used' => 'boolean',
+        'expires_at' => 'datetime',
+    ];
+
+    public function isExpired(): bool
+    {
+        return now()->after($this->expires_at);
+    }
+
+    public function isValid(): bool
+    {
+        return !$this->used && !$this->isExpired();
+    }
+}

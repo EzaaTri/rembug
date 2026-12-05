@@ -3,8 +3,8 @@ import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
-import { Link } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { BookOpen, Folder, LayoutGrid, LogOut } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -29,6 +29,10 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
+    const handleLogout = () => {
+        router.post('/logout');
+    };
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -45,6 +49,16 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain items={mainNavItems} />
+                <div className="bg-red-500 p-4 text-white">TEST TOMBOL</div>
+                <div className="pt-4">
+                    <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-primary rounded-md hover:bg-accent transition-colors"
+                    >
+                        <LogOut className="h-4 w-4" />
+                        <span>Logout</span>
+                    </button>
+                </div>
             </SidebarContent>
 
             <SidebarFooter>

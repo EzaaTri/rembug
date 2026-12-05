@@ -31,9 +31,16 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        if (! auth()->user()->email_verified_at) {
+            Auth::guard('web')->logout();
+            return back()->withErrors([
+                'email' => 'Email belum terdaftar. Silakan daftar terlebih dahulu.',
+            ])->withInput();
+        }
+
         $request->session()->regenerate();
 
-        return redirect()->intended(route('profile', absolute: false));
+        return redirect()->intended(route('home', absolute: false));
     }
 
     /**

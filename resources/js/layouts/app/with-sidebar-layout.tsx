@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, usePage } from '@inertiajs/react';
-import { Bell, Bookmark, Home, Menu, Moon, Sun, User, X } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { Bell, Bookmark, Home, LogOut, Menu, Moon, Sun, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { NotificationDropdown } from '@/components/notifications/NotificationDropdown';
@@ -105,6 +105,13 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
             </Link>
           );
         })}
+        <button
+          onClick={() => router.post('/logout')}
+          className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+        >
+          <LogOut className="size-4 shrink-0" />
+          <span>Logout</span>
+        </button>
       </nav>
     </div>
   );

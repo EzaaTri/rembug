@@ -1,7 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Eye, Lock, MessageSquare, Pin, Share2, ThumbsUp, Edit, Trash2 } from 'lucide-react';
+import { Eye, Lock, MessageSquare, Pin, ThumbsUp, Edit, Trash2, MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
@@ -99,7 +105,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
       </div>
 
       <div className="mb-6">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               {thread.title}
@@ -133,26 +139,35 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
             </div>
           </div>
 
-          <div className="flex gap-2">
-            {isAuthor && (
-              <>
-                <Link href={`/threads/${thread.slug}/edit`}>
-                  <Button variant="outline" size="sm">
+          {isAuthor && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+                  aria-label="Opsi postingan"
+                >
+                  <MoreVertical className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link href={`/threads/${thread.slug}/edit`} className="flex items-center gap-2 cursor-pointer">
                     <Edit className="size-4" />
                     Edit
-                  </Button>
-                </Link>
-                <Button variant="outline" size="sm" onClick={() => setDeleteDialogOpen(true)}>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setDeleteDialogOpen(true)}
+                  className="text-destructive focus:text-destructive flex items-center gap-2 cursor-pointer"
+                >
                   <Trash2 className="size-4" />
                   Hapus
-                </Button>
-              </>
-            )}
-            <Button variant="outline" size="sm">
-              <Share2 className="size-4" />
-              Bagikan
-            </Button>
-          </div>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         <ConfirmDialog

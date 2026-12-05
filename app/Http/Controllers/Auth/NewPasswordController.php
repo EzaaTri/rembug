@@ -38,6 +38,13 @@ class NewPasswordController extends Controller
             'token' => 'required',
             'email' => 'required|email',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ], [
+            'token.required' => 'Token atur ulang kata sandi tidak valid.',
+            'email.required' => 'Email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'password.required' => 'Kata sandi baru wajib diisi.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+            'password.min' => 'Kata sandi minimal :min karakter.',
         ]);
 
         // Here we will attempt to reset the user's password. If it is successful we
@@ -49,6 +56,7 @@ class NewPasswordController extends Controller
                 $user->forceFill([
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),
+                    'email_verified_at' => $user->email_verified_at ?? now(),
                 ])->save();
 
                 event(new PasswordReset($user));
@@ -59,11 +67,18 @@ class NewPasswordController extends Controller
         // the application's home authenticated view. If there is an error we can
         // redirect them back to where they came from with their error message.
         if ($status == Password::PasswordReset) {
-            return to_route('login')->with('status', __($status));
+            return to_route('login')->with('status', 'Kata sandi berhasil diatur ulang. Silakan masuk dengan kata sandi baru.');
         }
 
+        $message = match ($status) {
+            Password::INVALID_USER => 'Email tidak ditemukan.',
+            Password::INVALID_TOKEN => 'Tautan atur ulang kata sandi tidak valid atau sudah kedaluwarsa.',
+            Password::RESET_THROTTLED => 'Terlalu banyak permintaan. Silakan tunggu beberapa saat sebelum mencoba lagi.',
+            default => __($status),
+        };
+
         throw ValidationException::withMessages([
-            'email' => [__($status)],
+            'email' => [$message],
         ]);
     }
 }

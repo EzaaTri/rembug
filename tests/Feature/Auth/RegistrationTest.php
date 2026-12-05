@@ -14,6 +14,6 @@ test('new users can register', function () {
         'password_confirmation' => 'password',
     ]);
 
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('profile', absolute: false));
+    $this->assertGuest();
+    $response->assertRedirect(route('register.verify-otp', absolute: false));
 });

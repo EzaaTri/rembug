@@ -315,6 +315,10 @@ class ThreadController extends Controller
 
         $thread->delete();
 
+        if (str_contains(url()->previous(), '/profile')) {
+            return redirect()->route('profile');
+        }
+
         return redirect()->route('home');
     }
 

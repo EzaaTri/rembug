@@ -1,6 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
-import { FormEventHandler } from 'react';
+import { Eye, EyeOff, LoaderCircle, Lock, Mail, User } from 'lucide-react';
+import { FormEventHandler, useState } from 'react';
 
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
@@ -23,6 +23,8 @@ export default function Register() {
         password: '',
         password_confirmation: '',
     });
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirm, setShowConfirm] = useState(false);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -32,88 +34,115 @@ export default function Register() {
     };
 
     return (
-        <AuthLayout title="Create an account" description="Enter your details below to create your account">
-            <Head title="Register" />
-            <form className="flex flex-col gap-6" onSubmit={submit}>
-                <div className="grid gap-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="name">Name</Label>
+        <AuthLayout title="Buat akun baru" description="">
+            <Head title="Daftar" />
+
+            <form className="flex flex-col gap-5" onSubmit={submit}>
+                <div className="grid gap-2">
+                    <Label htmlFor="name">Nama lengkap</Label>
+                    <div className="relative">
+                        <User className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                         <Input
                             id="name"
                             type="text"
                             required
                             autoFocus
-                            tabIndex={1}
                             autoComplete="name"
+                            className="h-11 pl-10"
                             value={data.name}
                             onChange={(e) => setData('name', e.target.value)}
                             disabled={processing}
-                            placeholder="Full name"
+                            placeholder="Nama lengkap Anda"
                         />
-                        <InputError message={errors.name} className="mt-2" />
                     </div>
+                    <InputError message={errors.name} />
+                </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">Email address</Label>
+                <div className="grid gap-2">
+                    <Label htmlFor="email">Email</Label>
+                    <div className="relative">
+                        <Mail className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                         <Input
                             id="email"
                             type="email"
                             required
-                            tabIndex={2}
                             autoComplete="email"
+                            className="h-11 pl-10"
                             value={data.email}
                             onChange={(e) => setData('email', e.target.value)}
                             disabled={processing}
-                            placeholder="email@example.com"
+                            placeholder="nama@email.com"
                         />
-                        <InputError message={errors.email} />
                     </div>
+                    <InputError message={errors.email} />
+                </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="password">Password</Label>
+                <div className="grid gap-2">
+                    <Label htmlFor="password">Kata sandi</Label>
+                    <div className="relative">
+                        <Lock className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                         <Input
                             id="password"
-                            type="password"
+                            type={showPassword ? 'text' : 'password'}
                             required
-                            tabIndex={3}
                             autoComplete="new-password"
+                            className="h-11 pr-10 pl-10"
                             value={data.password}
                             onChange={(e) => setData('password', e.target.value)}
                             disabled={processing}
-                            placeholder="Password"
+                            placeholder="Minimal 8 karakter"
                         />
-                        <InputError message={errors.password} />
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+                            aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                        >
+                            {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                        </button>
                     </div>
+                    <InputError message={errors.password} />
+                </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="password_confirmation">Confirm password</Label>
+                <div className="grid gap-2">
+                    <Label htmlFor="password_confirmation">Konfirmasi kata sandi</Label>
+                    <div className="relative">
+                        <Lock className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2" />
                         <Input
                             id="password_confirmation"
-                            type="password"
+                            type={showConfirm ? 'text' : 'password'}
                             required
-                            tabIndex={4}
                             autoComplete="new-password"
+                            className="h-11 pr-10 pl-10"
                             value={data.password_confirmation}
                             onChange={(e) => setData('password_confirmation', e.target.value)}
                             disabled={processing}
-                            placeholder="Confirm password"
+                            placeholder="Ulangi kata sandi"
                         />
-                        <InputError message={errors.password_confirmation} />
+                        <button
+                            type="button"
+                            onClick={() => setShowConfirm(!showConfirm)}
+                            className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2 transition-colors"
+                            aria-label={showConfirm ? 'Sembunyikan konfirmasi kata sandi' : 'Tampilkan konfirmasi kata sandi'}
+                        >
+                            {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                        </button>
                     </div>
-
-                    <Button type="submit" className="mt-2 w-full" tabIndex={5} disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                        Create account
-                    </Button>
+                    <InputError message={errors.password_confirmation} />
                 </div>
 
-                <div className="text-muted-foreground text-center text-sm">
-                    Already have an account?{' '}
-                    <TextLink href={route('login')} tabIndex={6}>
-                        Log in
-                    </TextLink>
-                </div>
+                <Button type="submit" className="mt-1 h-11 w-full text-sm font-medium" disabled={processing}>
+                    {processing && <LoaderCircle className="mr-2 size-4 animate-spin" />}
+                    Buat akun
+                </Button>
             </form>
+
+            <p className="text-muted-foreground mt-8 text-center text-sm">
+                Sudah punya akun?{' '}
+                <TextLink href={route('login')} className="text-foreground font-medium">
+                    Masuk
+                </TextLink>
+            </p>
         </AuthLayout>
     );
 }
