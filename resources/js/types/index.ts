@@ -33,6 +33,7 @@ export interface User {
     name: string;
     username: string;
     email: string;
+    role?: 'user' | 'admin' | 'superadmin';
     avatar?: string | null;
     banner?: string | null;
     bio?: string | null;

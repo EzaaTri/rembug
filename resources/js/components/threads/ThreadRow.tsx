@@ -67,7 +67,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
     <li>
       <div
         className={cn(
-          'group flex flex-col min-w-0 py-6 transition-colors hover:bg-muted/50 sm:rounded-xl sm:px-4',
+          'group flex flex-col min-w-0 py-4 sm:py-6 transition-colors hover:bg-muted/50 sm:rounded-xl sm:px-4',
           thread.is_pinned && 'bg-muted/25',
         )}
       >
@@ -85,11 +85,11 @@ export function ThreadRow({ thread, searchQuery }: Props) {
 
           <div className="min-w-0 flex-1">
             <h2 
-              className="line-clamp-2 text-[15px] leading-snug font-medium text-foreground group-hover:underline underline-offset-4"
+              className="line-clamp-2 break-words text-[15px] leading-snug font-medium text-foreground group-hover:underline underline-offset-4"
               dangerouslySetInnerHTML={{ __html: highlightedTitle }}
             />
 
-            <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
               {thread.is_pinned && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground/80">
                   <Pin className="size-3" aria-hidden />
@@ -103,7 +103,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
                 </span>
               )}
 
-              <span aria-hidden>·</span>
+              {(thread.is_pinned || thread.is_locked) && <span aria-hidden>·</span>}
               <span className="truncate font-medium text-foreground/75">
                 {author}
               </span>
@@ -124,9 +124,9 @@ export function ThreadRow({ thread, searchQuery }: Props) {
         </Link>
 
         {/* Body preview */}
-        <Link href={`/threads/${thread.slug}`} className="mt-3 mb-3 min-w-0">
+        <Link href={`/threads/${thread.slug}`} className="mt-2.5 mb-3 min-w-0">
           <p
-            className="line-clamp-3 text-sm text-muted-foreground leading-relaxed"
+            className="line-clamp-3 break-words text-sm text-muted-foreground leading-relaxed"
             dangerouslySetInnerHTML={{ __html: highlightedBody }}
           />
         </Link>
@@ -224,6 +224,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
 
           <ThreadActions
             threadSlug={thread.slug}
+            threadTitle={thread.title}
             isLiked={thread.is_liked}
             likesCount={thread.likes_count}
             isBookmarked={thread.is_bookmarked}

@@ -41,16 +41,16 @@ export default function NotificationsIndex({ notifications }: Props) {
     <WithSidebarLayout>
       <Head title="Notifikasi" />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
-        <div className="mb-6 flex items-center justify-between">
+      <main className="mx-auto w-full max-w-3xl flex-1 py-5 sm:py-8">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Bell className="size-5" />
             </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">Notifikasi</h1>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Notifikasi</h1>
               <p className="text-muted-foreground text-sm">
-                Aktivitas terbaru pada diskusi dan akun Anda.
+                Aktivitas terbaru pada utas dan akun Anda.
               </p>
             </div>
           </div>
@@ -60,7 +60,7 @@ export default function NotificationsIndex({ notifications }: Props) {
               variant="outline"
               size="sm"
               onClick={markAllAsRead}
-              className="gap-2"
+              className="w-fit gap-2 self-start sm:self-auto"
             >
               <CheckCheck className="size-4" />
               Tandai Semua Dibaca

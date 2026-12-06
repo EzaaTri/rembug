@@ -1,9 +1,22 @@
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import {
-    defineConfig
-} from 'vite';
-import tailwindcss from "@tailwindcss/vite";
+import os from 'os';
+import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
+
+function getLanIp() {
+    const interfaces = os.networkInterfaces();
+    for (const nets of Object.values(interfaces)) {
+        for (const net of nets ?? []) {
+            if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.')) {
+                return net.address;
+            }
+        }
+    }
+    return 'localhost';
+}
+
+const lanIp = getLanIp();
 
 export default defineConfig({
     plugins: [
@@ -15,6 +28,13 @@ export default defineConfig({
         react(),
         tailwindcss(),
     ],
+    server: {
+        host: '0.0.0.0',
+        cors: true,
+        hmr: {
+            host: lanIp,
+        },
+    },
     esbuild: {
         jsx: 'automatic',
     },

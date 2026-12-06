@@ -101,7 +101,7 @@ export function Breadcrumb({
   return (
     <div className="mb-4 flex items-center gap-2 text-sm">
       <Link href="/" className="text-muted-foreground hover:text-foreground transition-colors">
-        Semua diskusi
+        Semua utas
       </Link>
       <ChevronRight className="text-muted-foreground size-3" />
       {threadCategory ? (
@@ -114,7 +114,7 @@ export function Breadcrumb({
       ) : (
         <span className="text-muted-foreground">
           {categories.find((c) => c.slug === activeCategory)?.name ??
-            (activeCategory ? 'Kategori' : 'Semua diskusi')}
+            (activeCategory ? 'Kategori' : 'Semua utas')}
         </span>
       )}
     </div>

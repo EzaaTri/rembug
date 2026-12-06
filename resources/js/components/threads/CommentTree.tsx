@@ -252,15 +252,15 @@ export function CommentTree({
           <div key={comment.id} className="group">
             <div
               className={cn(
-                'flex gap-3 pb-4',
-                depth > 0 && 'border-l border-border pl-4',
+                'flex gap-2.5 sm:gap-3 pb-4',
+                depth > 0 && 'border-l border-border pl-3 sm:pl-4',
               )}
             >
               {depth > 0 && (
-                <div className="relative -left-2 mt-6 h-px w-3 bg-border" />
+                <div className="relative -left-2 mt-6 hidden h-px w-3 bg-border sm:block" />
               )}
 
-              <div className="flex min-w-0 flex-1 gap-3">
+              <div className="flex min-w-0 flex-1 gap-2.5 sm:gap-3">
                 <div className="pt-1">
                   {comment.user.avatar ? (
                     <Avatar className="size-8">
@@ -282,10 +282,10 @@ export function CommentTree({
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <Link
                       href={profileUrl(comment.user)}
-                      className="font-medium text-foreground hover:underline underline-offset-4"
+                      className="truncate text-sm font-medium text-foreground hover:underline underline-offset-4 sm:text-base"
                     >
                       {comment.user.username || comment.user.name}
                     </Link>
@@ -317,7 +317,7 @@ export function CommentTree({
                       </div>
                     </div>
                   ) : (
-                    <div className="text-foreground/90 whitespace-pre-wrap text-sm">
+                    <div className="text-foreground/90 break-words whitespace-pre-wrap text-sm">
                       {comment.body}
                     </div>
                   )}
@@ -399,7 +399,7 @@ export function CommentTree({
             </div>
 
             {hasReplies(comment) && (
-              <div className="ml-12">
+              <div className="ml-4 sm:ml-10">
                 <button
                   onClick={() => toggleExpand(comment.id)}
                   className="text-muted-foreground hover:text-foreground mb-2 flex items-center gap-1 text-xs font-medium transition-colors"

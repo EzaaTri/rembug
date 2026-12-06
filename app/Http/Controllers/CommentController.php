@@ -21,7 +21,7 @@ class CommentController extends Controller
         if ($thread->is_locked) {
             return redirect()
                 ->back()
-                ->withErrors(['body' => 'Thread ini telah dikunci dan tidak dapat menerima komentar.']);
+                ->withErrors(['body' => 'Utas ini telah dikunci dan tidak dapat menerima komentar.']);
         }
 
         $parentId = $validated['parent_id'] ?? null;

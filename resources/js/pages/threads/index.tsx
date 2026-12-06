@@ -1,11 +1,11 @@
-import { Input } from '@/components/ui/input';
 import { Head, Link, router } from '@inertiajs/react';
-import { Search, X } from 'lucide-react';
 import { ThreadRow } from '@/components/threads/ThreadRow';
-import { Pagination } from '@/components/threads/Pagination';
+import { MobileFilterSheet } from '@/components/threads/MobileFilterSheet';
+import { SidebarWidgets, type TrendingThread } from '@/components/threads/SidebarWidgets';
+import { cn } from '@/lib/utils';
+import { X } from 'lucide-react';
 import { useState, FormEvent, useEffect } from 'react';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
-import { cn } from '@/lib/utils';
 
 type Thread = {
   id: string;
@@ -40,17 +40,26 @@ type Paginated<T> = {
 type Props = {
   threads: Paginated<Thread>;
   tags: Tag[];
+  trendingThreads?: TrendingThread[];
   activeTag: string | null;
   search: string | null;
   sort: string | null;
 };
 
-export default function Index({ threads, tags, activeTag, search, sort }: Props) {
+export default function Index({
+  threads,
+  tags,
+  trendingThreads = [],
+  activeTag,
+  search,
+  sort,
+}: Props) {
   const [searchInput, setSearchInput] = useState(search || '');
   const [searchResults, setSearchResults] = useState<Thread[]>([]);
   const [showPreview, setShowPreview] = useState(false);
   const [filterSort, setFilterSort] = useState<string>(sort || 'latest');
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [searchDialogOpen, setSearchDialogOpen] = useState(false);
   
   // Infinite scroll state
   const [allThreads, setAllThreads] = useState<Thread[]>(threads.data);
@@ -156,6 +165,7 @@ export default function Index({ threads, tags, activeTag, search, sort }: Props)
     };
     router.get('/', query, { preserveScroll: true });
     setShowPreview(false);
+    setSearchDialogOpen(false);
   };
 
   const clearSearch = () => {
@@ -177,21 +187,111 @@ export default function Index({ threads, tags, activeTag, search, sort }: Props)
       sort: newSort,
     };
     router.get('/', query, { preserveScroll: true });
+    setSearchDialogOpen(false);
   };
+
+  const hasActiveMobileFilter = Boolean(search) || (Boolean(sort) && sort !== 'latest');
 
   return (
     <WithSidebarLayout>
-      <Head title="Semua Postingan" />
+      <Head title="Semua Utas" />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 relative">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-10 pb-12">
+      <main className="mx-auto w-full max-w-7xl flex-1 relative">
+        <div className="space-y-3 pt-4 pb-2 lg:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-lg font-bold sm:text-xl">Utas</h1>
+            <MobileFilterSheet
+              open={searchDialogOpen}
+              onOpenChange={setSearchDialogOpen}
+              hasActiveFilter={hasActiveMobileFilter}
+            >
+              <SidebarWidgets
+                searchInput={searchInput}
+                setSearchInput={setSearchInput}
+                showPreview={showPreview}
+                searchResults={searchResults}
+                handleSearch={handleSearch}
+                clearSearch={clearSearch}
+                filterSort={filterSort}
+                handleFilterChange={handleFilterChange}
+                tags={tags}
+                activeTag={activeTag}
+                sort={sort}
+                showTags={false}
+                showExtras={false}
+                variant="plain"
+                onResultClick={() => setSearchDialogOpen(false)}
+              />
+            </MobileFilterSheet>
+          </div>
+
+          {search && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="truncate">
+                Hasil untuk <strong className="text-foreground">"{search}"</strong>
+              </span>
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground hover:bg-muted/80"
+              >
+                <X className="size-3" />
+                Hapus
+              </button>
+            </div>
+          )}
+
+          {tags.length > 0 && (
+            <div
+              aria-label="Filter tag"
+              className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <Link
+                href={sort && sort !== 'latest' ? `/?sort=${sort}${search ? `&search=${encodeURIComponent(search)}` : ''}` : search ? `/?search=${encodeURIComponent(search)}` : '/'}
+                className={cn(
+                  'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  !activeTag
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-muted/60 text-muted-foreground border-border hover:bg-muted hover:text-foreground',
+                )}
+              >
+                Semua
+              </Link>
+              {tags.map((tag) => {
+                const params = new URLSearchParams();
+                if (activeTag !== tag.slug) params.set('tag', tag.slug);
+                if (sort && sort !== 'latest') params.set('sort', sort);
+                if (search) params.set('search', search);
+                const queryString = params.toString();
+                const href = queryString ? `/?${queryString}` : '/';
+
+                return (
+                  <Link
+                    key={tag.id}
+                    href={href}
+                    className={cn(
+                      'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                      activeTag === tag.slug
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-muted/60 text-muted-foreground border-border hover:bg-muted hover:text-foreground',
+                    )}
+                  >
+                    #{tag.name}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 pt-2 pb-12">
           {/* Main Content Area */}
           <div className="lg:col-span-8 min-w-0">
-          <section aria-label="Daftar postingan" className="pb-10 pt-2">
+          <section aria-label="Daftar utas" className="pb-10 pt-2">
             {allThreads.length === 0 ? (
               <div className="border-border border rounded-xl p-12 sm:p-16 text-center">
                 <p className="text-sm font-medium text-muted-foreground">
-                  Belum ada postingan.
+                  Belum ada utas.
                 </p>
                 <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm">
                   Jadilah yang pertama membuka topik baru.
@@ -211,7 +311,7 @@ export default function Index({ threads, tags, activeTag, search, sort }: Props)
                     {isLoadingMore ? (
                       <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                         <div className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                        <span>Memuat postingan...</span>
+                        <span>Memuat utas...</span>
                       </div>
                     ) : (
                       <div className="h-4" />
@@ -225,155 +325,30 @@ export default function Index({ threads, tags, activeTag, search, sort }: Props)
 
           {/* Right Sidebar */}
           <aside className="hidden lg:block lg:col-span-4">
-            <div className="sticky top-20 space-y-6">
-            {/* Search & Filter Widget */}
-            <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-xs">
-              <h2 className="font-semibold text-sm mb-4">Cari & Filter</h2>
-
-              {/* Search Input */}
-              <form onSubmit={handleSearch} className="mb-4">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                  <Input
-                    type="text"
-                    placeholder="Cari postingan..."
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    className="pl-10 pr-10 w-full text-sm"
-                  />
-                  {searchInput && (
-                    <button
-                      type="button"
-                      onClick={clearSearch}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  )}
-                </div>
-              </form>
-
-              {/* Search Preview */}
-              {showPreview && searchResults.length > 0 && (
-                <div className="mb-4 border-t border-border/50 pt-4 max-h-96 overflow-y-auto space-y-2">
-                  <p className="text-xs text-muted-foreground font-medium mb-2">
-                    Hasil Pencarian ({searchResults.length})
-                  </p>
-                  {searchResults.map((thread) => (
-                    <Link
-                      key={thread.id}
-                      href={`/threads/${thread.slug}`}
-                      className="block p-2 rounded-lg hover:bg-muted/50 transition-colors group"
-                    >
-                      <p className="text-xs font-medium text-foreground group-hover:text-primary line-clamp-2">
-                        {thread.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
-                        {thread.user.name}
-                      </p>
-                    </Link>
-                  ))}
-                </div>
-              )}
-
-              {/* Sort Filter */}
-              <div className="border-t border-border/50 pt-4">
-                <p className="text-xs font-medium text-foreground mb-2">Urutkan</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => handleFilterChange('latest')}
-                    className={cn(
-                      'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-center',
-                      filterSort === 'latest'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    )}
-                  >
-                    Terbaru
-                  </button>
-                  <button
-                    onClick={() => handleFilterChange('popular')}
-                    className={cn(
-                      'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-center',
-                      filterSort === 'popular'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    )}
-                  >
-                    Populer
-                  </button>
-                  <button
-                    onClick={() => handleFilterChange('most_commented')}
-                    className={cn(
-                      'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-center',
-                      filterSort === 'most_commented'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    )}
-                  >
-                    Komentar Terbanyak
-                  </button>
-                  <button
-                    onClick={() => handleFilterChange('oldest')}
-                    className={cn(
-                      'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-center',
-                      filterSort === 'oldest'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    )}
-                  >
-                    Terlama
-                  </button>
-                  <button
-                    onClick={() => handleFilterChange('pinned')}
-                    className={cn(
-                      'col-span-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-center',
-                      filterSort === 'pinned'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    )}
-                  >
-                    Disematkan (Pinned)
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Tag Filter Widget */}
-            {tags.length > 0 && (
-              <div className="rounded-2xl border border-border/60 bg-card p-5 shadow-xs">
-                <h2 className="font-semibold text-sm mb-3">Tag</h2>
-                <div className="flex flex-wrap gap-2">
-                  {tags.map((tag) => (
-                    <Link
-                      key={tag.id}
-                      href={
-                        activeTag === tag.slug
-                          ? `/${sort && sort !== 'latest' ? `?sort=${sort}` : ''}`
-                          : `/?tag=${tag.slug}${sort && sort !== 'latest' ? `&sort=${sort}` : ''}`
-                      }
-                      className={cn(
-                        'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors border',
-                        activeTag === tag.slug
-                          ? 'bg-primary text-primary-foreground border-primary'
-                          : 'bg-muted/60 text-muted-foreground border-border hover:bg-muted hover:text-foreground'
-                      )}
-                    >
-                      #{tag.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
+            <div className="sticky top-20 pt-2">
+                <SidebarWidgets
+                    searchInput={searchInput}
+                    setSearchInput={setSearchInput}
+                    showPreview={showPreview}
+                    searchResults={searchResults}
+                    handleSearch={handleSearch}
+                    clearSearch={clearSearch}
+                    filterSort={filterSort}
+                    handleFilterChange={handleFilterChange}
+                    tags={tags}
+                    activeTag={activeTag}
+                    sort={sort}
+                    trendingThreads={trendingThreads}
+                />
             </div>
           </aside>
         </div>
-
+        
         {/* Scroll to top bubble */}
         {showScrollTop && (
           <button
             onClick={scrollToTop}
-            className="fixed bottom-8 right-8 z-50 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-all hover:scale-105 active:scale-95"
+            className="fixed bottom-5 right-4 z-50 flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-all hover:scale-105 active:scale-95 sm:bottom-8 sm:right-8 sm:size-12"
             aria-label="Kembali ke atas"
           >
             <svg

@@ -95,7 +95,7 @@ export default function Show({ thread }: Props) {
       setCopied(true);
       toast({
         title: 'Tautan disalin',
-        description: 'Tautan postingan berhasil disalin ke clipboard.',
+        description: 'Tautan utas berhasil disalin ke clipboard.',
         variant: 'success',
       });
       setTimeout(() => setCopied(false), 2000);
@@ -112,8 +112,8 @@ export default function Show({ thread }: Props) {
     <WithSidebarLayout>
       <Head title={thread.title} />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 py-5 sm:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
           <div className="lg:col-span-8 min-w-0">
             <ThreadMeta
               thread={thread}
@@ -124,9 +124,10 @@ export default function Show({ thread }: Props) {
             <TableOfContents body={thread.body} className="mb-8" />
 
             {/* Footer: like, bookmark, bagikan di bawah isi */}
-            <div className="mb-10 flex items-center justify-between gap-3 pt-5 border-t border-border/50">
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-3 pt-4 sm:mb-10 sm:pt-5 border-t border-border/50">
               <ThreadActions
                 threadSlug={thread.slug}
+                threadTitle={thread.title}
                 isLiked={thread.is_liked ?? false}
                 likesCount={thread.likes_count ?? 0}
                 isBookmarked={thread.is_bookmarked ?? false}
@@ -163,7 +164,7 @@ export default function Show({ thread }: Props) {
                       />
                     </svg>
                     <p className="mt-4 text-muted-foreground text-sm">
-                      Belum ada komentar. Jadilah yang pertama berdiskusi!
+                      Belum ada komentar. Jadilah yang pertama berkomentar!
                     </p>
                   </div>
                 ) : (
@@ -204,7 +205,7 @@ export default function Show({ thread }: Props) {
 
             {thread.tags && thread.tags.length > 0 && (
               <div className="rounded-2xl border border-border/60 bg-card p-6 shadow-xs">
-                <h2 className="font-semibold text-base mb-3">Tag Diskusi</h2>
+                <h2 className="font-semibold text-base mb-3">Tag Utas</h2>
                 <div className="flex flex-wrap gap-2">
                   {thread.tags.map((tag) => (
                     <Link

@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\CommentReport;
+use App\Models\ThreadReport;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -43,9 +45,15 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'csrf_token' => csrf_token(),
+            'flash' => [
+                'status' => $request->session()->get('status'),
+            ],
             'auth' => [
                 'user' => $request->user(),
             ],
+            'adminPendingReportsCount' => fn () => $request->user()?->isStaff()
+                ? CommentReport::count() + ThreadReport::count()
+                : 0,
         ]);
     }
 }

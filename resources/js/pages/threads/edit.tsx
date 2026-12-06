@@ -101,7 +101,7 @@ export default function Edit({ thread, tags }: Props) {
         localStorage.removeItem(`thread_draft_edit_${thread.slug}`);
         toast({
           title: 'Berhasil!',
-          description: 'Postingan berhasil diperbarui.',
+          description: 'Utas berhasil diperbarui.',
           variant: 'success',
         });
       },
@@ -161,24 +161,24 @@ export default function Edit({ thread, tags }: Props) {
 
   return (
     <WithSidebarLayout>
-      <Head title="Edit Postingan" />
+      <Head title="Edit Utas" />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
-        <div className="mb-8">
+      <main className="mx-auto w-full max-w-3xl flex-1 py-5 sm:py-8">
+        <div className="mb-6 sm:mb-8">
           <div className="mb-2">
             <Link
               href={`/threads/${thread.slug}`}
               className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
             >
               <ArrowLeft className="size-3.5" />
-              Kembali ke Postingan
+              Kembali ke Utas
             </Link>
           </div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Edit Postingan
+            Edit Utas
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            Perbarui judul, isi, tag, atau gambar postingan Anda.
+            Perbarui judul, isi, tag, atau gambar utas Anda.
           </p>
           <div className="text-right">
             {autoSaveStatus === 'saving' && (
@@ -190,11 +190,11 @@ export default function Edit({ thread, tags }: Props) {
           </div>
         </div>
 
-        <div className="rounded-xl bg-card p-6 shadow-sm sm:p-8">
+        <div className="rounded-xl bg-card p-4 shadow-sm sm:p-8">
           <form onSubmit={submit} className="space-y-6">
             <div>
               <Label htmlFor="title" className="mb-2 block text-sm font-semibold">
-                Judul Postingan
+                Judul Utas
               </Label>
               <Input
                 id="title"
@@ -210,7 +210,7 @@ export default function Edit({ thread, tags }: Props) {
 
             <div>
               <Label htmlFor="body" className="mb-2 block text-sm font-semibold">
-                Isi Postingan
+                Isi Utas
               </Label>
               <RichTextEditor
               value={data.body}
@@ -292,13 +292,13 @@ export default function Edit({ thread, tags }: Props) {
               />
             </div>
 
-            <div className="flex items-center justify-end gap-3 border-t pt-6">
-              <Link href={`/threads/${thread.slug}`}>
-                <Button type="button" variant="ghost">
+            <div className="flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+              <Link href={`/threads/${thread.slug}`} className="w-full sm:w-auto">
+                <Button type="button" variant="ghost" className="w-full sm:w-auto">
                   Batal
                 </Button>
               </Link>
-              <Button type="submit" disabled={processing} className="gap-2">
+              <Button type="submit" disabled={processing} className="w-full gap-2 sm:w-auto">
                 <Save className="size-4" />
                 Simpan Perubahan
               </Button>

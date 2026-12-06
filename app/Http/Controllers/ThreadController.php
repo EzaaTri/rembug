@@ -49,9 +49,23 @@ class ThreadController extends Controller
             ->paginate(15)
             ->withQueryString();
 
+        $trendingThreads = Thread::query()
+            ->with(['user:id,name,username'])
+            ->withCount(['comments', 'likes'])
+            ->orderByDesc('likes_count')
+            ->orderByDesc('threads.comments_count')
+            ->orderByDesc('last_activity_at')
+            ->limit(4)
+            ->get(['id', 'user_id', 'title', 'slug', 'last_activity_at']);
+
         return Inertia::render('threads/index', [
             'threads' => $threads,
-            'tags' => \App\Models\Tag::select('id', 'name', 'slug')->withCount('threads')->get(),
+            'tags' => \App\Models\Tag::select('id', 'name', 'slug')
+                ->withCount('threads')
+                ->orderByDesc('threads_count')
+                ->orderBy('name')
+                ->get(),
+            'trendingThreads' => $trendingThreads,
             'activeTag' => $request->query('tag'),
             'search' => $request->query('search'),
             'sort' => $request->query('sort', 'latest'),

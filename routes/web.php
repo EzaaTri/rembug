@@ -6,6 +6,7 @@ use App\Http\Controllers\ThreadController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\ThreadLikeController;
 use App\Http\Controllers\ThreadBookmarkController;
+use App\Http\Controllers\ThreadReportController;
 use App\Http\Controllers\CommentLikeController;
 use App\Http\Controllers\CommentReportController;
 use App\Http\Controllers\NotificationsController;
@@ -43,10 +44,12 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('/threads/{thread}/bookmark', [ThreadBookmarkController::class, 'store'])->name('threads.bookmark');
     Route::delete('/threads/{thread}/bookmark', [ThreadBookmarkController::class, 'destroy'])->name('threads.unbookmark');
+    Route::post('/threads/{thread}/report', [ThreadReportController::class, 'store'])->name('threads.report');
 });
 
 Route::get('/threads/{thread}', [ThreadController::class, 'show'])->name('threads.show');
 Route::get('/u/{key}', [UserProfileController::class, 'show'])->name('users.show');
 
 require __DIR__.'/settings.php';
+require __DIR__.'/admin.php';
 require __DIR__.'/auth.php';

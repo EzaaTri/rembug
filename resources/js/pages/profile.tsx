@@ -80,10 +80,10 @@ type Props = {
 };
 
 const EMPTY_TEXT: Record<Tab, { owner: string; visitor: string }> = {
-    posts: { owner: 'Anda belum membuat postingan.', visitor: 'Belum ada postingan.' },
+    posts: { owner: 'Anda belum membuat utas.', visitor: 'Belum ada utas.' },
     comments: { owner: 'Anda belum menulis komentar.', visitor: 'Belum ada komentar.' },
-    likes: { owner: 'Anda belum menyukai postingan apa pun.', visitor: 'Belum ada postingan yang disukai.' },
-    bookmarks: { owner: 'Belum ada postingan yang disimpan.', visitor: '' },
+    likes: { owner: 'Anda belum menyukai utas apa pun.', visitor: 'Belum ada utas yang disukai.' },
+    bookmarks: { owner: 'Belum ada utas yang disimpan.', visitor: '' },
 };
 
 function relativeTime(value: string) {
@@ -108,7 +108,7 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
     const baseUrl = is_owner ? '/profile' : profileUrl(user);
 
     const tabs: { key: Tab; label: string; icon: typeof FileText; count: number | null }[] = [
-        { key: 'posts', label: 'Postingan', icon: FileText, count: counts.posts },
+        { key: 'posts', label: 'Utas', icon: FileText, count: counts.posts },
         { key: 'comments', label: 'Komentar', icon: MessageSquare, count: counts.comments },
         ...(is_owner
             ? [
@@ -126,14 +126,14 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                 setThreadToDelete(null);
                 toast({
                     title: 'Berhasil!',
-                    description: 'Postingan berhasil dihapus.',
+                    description: 'Utas berhasil dihapus.',
                     variant: 'success',
                 });
             },
             onError: () => {
                 toast({
                     title: 'Gagal',
-                    description: 'Tidak dapat menghapus postingan.',
+                    description: 'Tidak dapat menghapus utas.',
                     variant: 'destructive',
                 });
             },
@@ -154,9 +154,9 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
         <SimpleLayout>
             <Head title={is_owner ? 'Profil' : user.name} />
 
-            <div className="flex h-full flex-1 flex-col gap-6 p-4 sm:p-6">
+            <div className="flex h-full flex-1 flex-col gap-5 sm:gap-6">
                 {/* Cover */}
-                <div className="bg-muted relative h-36 w-full overflow-hidden rounded-2xl sm:h-52">
+                <div className="bg-muted relative h-32 w-full overflow-hidden rounded-2xl sm:h-52">
                     {user.banner && (
                         <img
                             src={user.banner}
@@ -167,11 +167,11 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                 </div>
 
                 {/* Header */}
-                <div className="relative -mt-14 flex flex-col gap-4 px-2 sm:-mt-16 sm:px-4">
+                <div className="relative -mt-12 flex flex-col gap-4 px-1 sm:-mt-16 sm:px-4">
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <Avatar
                             className={cn(
-                                'size-28 ring-4 ring-card shadow-lg sm:size-32',
+                                'size-22 ring-4 ring-card shadow-lg sm:size-32',
                                 user.avatar && 'cursor-pointer transition-opacity hover:opacity-90',
                             )}
                             onClick={() => user.avatar && setLightbox({ src: user.avatar, alt: 'Foto profil ' + user.name })}
@@ -272,7 +272,7 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                             <div className="flex items-center justify-between gap-3 px-4 py-3">
                                 <dt className="text-muted-foreground flex items-center gap-2">
                                     <FileText className="size-3.5" />
-                                    Postingan
+                                    Utas
                                 </dt>
                                 <dd className="font-medium tabular-nums">{counts.posts}</dd>
                             </div>
@@ -353,7 +353,7 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                             </p>
                             {is_owner && tab === 'posts' && (
                                 <Button asChild size="sm" className="mt-4">
-                                    <Link href="/threads/create">Buat Postingan</Link>
+                                    <Link href="/threads/create">Buat Utas</Link>
                                 </Button>
                             )}
                         </div>
@@ -371,7 +371,7 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                                                 {comment.thread.title}
                                             </Link>
                                         ) : (
-                                            <span className="italic">postingan yang dihapus</span>
+                                            <span className="italic">utas yang dihapus</span>
                                         )}
                                         <span className="mx-1.5">·</span>
                                         <time dateTime={comment.created_at}>{relativeTime(comment.created_at)}</time>
@@ -489,8 +489,8 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                 onOpenChange={(open) => {
                     if (!open) setThreadToDelete(null);
                 }}
-                title="Hapus Postingan"
-                description="Apakah Anda yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan."
+                title="Hapus Utas"
+                description="Apakah Anda yakin ingin menghapus utas ini? Tindakan ini tidak bisa dibatalkan."
                 confirmText="Hapus"
                 onConfirm={handleDeleteThread}
             />

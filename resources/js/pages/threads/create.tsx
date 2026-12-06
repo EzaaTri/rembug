@@ -89,7 +89,7 @@ export default function Create({ tags }: Props) {
         localStorage.removeItem('thread_draft_create');
         toast({
           title: 'Berhasil!',
-          description: 'Postingan berhasil dipublikasikan.',
+          description: 'Utas berhasil dipublikasikan.',
           variant: 'success',
         });
       },
@@ -148,10 +148,10 @@ export default function Create({ tags }: Props) {
 
   return (
     <WithSidebarLayout>
-      <Head title="Buat Postingan" />
+      <Head title="Buat Utas" />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
-        <div className="mb-8 flex items-center justify-between">
+      <main className="mx-auto w-full max-w-3xl flex-1 py-5 sm:py-8">
+        <div className="mb-6 flex flex-col gap-2 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="mb-2">
               <Link
@@ -163,7 +163,7 @@ export default function Create({ tags }: Props) {
               </Link>
             </div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Buat Postingan
+              Buat Utas
             </h1>
             <p className="text-muted-foreground mt-1 text-sm">
               Bagikan pemikiran, pertanyaan, atau topik menarik kepada komunitas.
@@ -179,11 +179,11 @@ export default function Create({ tags }: Props) {
           </div>
         </div>
 
-        <div className="rounded-xl bg-card p-6 shadow-sm sm:p-8">
+        <div className="rounded-xl bg-card p-4 shadow-sm sm:p-8">
           <form onSubmit={submit} className="space-y-6">
             <div>
               <Label htmlFor="title" className="mb-2 block text-sm font-semibold">
-                Judul Postingan
+                Judul Utas
               </Label>
               <Input
                 id="title"
@@ -199,7 +199,7 @@ export default function Create({ tags }: Props) {
 
             <div>
               <Label htmlFor="body" className="mb-2 block text-sm font-semibold">
-                Isi Postingan
+                Isi Utas
               </Label>
               <RichTextEditor
               value={data.body}
@@ -266,18 +266,18 @@ export default function Create({ tags }: Props) {
               {errors.images && <p className="text-destructive mt-1.5 text-xs font-medium">{errors.images}</p>}
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t pt-6">
+            <div className="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
               <span className="text-xs text-muted-foreground">
-                Pastikan postingan Anda mematuhi aturan komunitas.
+                Pastikan utas Anda mematuhi aturan komunitas.
               </span>
-              <div className="flex gap-3">
-                <Link href="/">
-                  <Button type="button" variant="outline">
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+                <Link href="/" className="w-full sm:w-auto">
+                  <Button type="button" variant="outline" className="w-full sm:w-auto">
                     Batal
                   </Button>
                 </Link>
-                <Button type="submit" size="lg" disabled={processing}>
-                  {processing ? 'Memproses...' : 'Publikasikan Postingan'}
+                <Button type="submit" size="lg" disabled={processing} className="w-full sm:w-auto">
+                  {processing ? 'Memproses...' : 'Publikasikan Utas'}
                 </Button>
               </div>
             </div>

@@ -39,34 +39,34 @@ type Props = {
 export default function BookmarksIndex({ threads }: Props) {
   return (
     <WithSidebarLayout>
-      <Head title="Diskusi Tersimpan" />
+      <Head title="Utas Tersimpan" />
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 sm:px-6 overflow-x-hidden">
-        <div className="pt-10 pb-6">
+      <main className="mx-auto w-full max-w-4xl flex-1 overflow-x-hidden">
+        <div className="pt-5 pb-4 sm:pt-10 sm:pb-6">
           <div className="flex items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Bookmark className="size-5" />
             </div>
             <div>
               <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
-                Diskusi Tersimpan
+                Utas Tersimpan
               </h1>
               <p className="text-muted-foreground mt-1 text-sm">
-                {threads.total} diskusi yang Anda simpan untuk dibaca nanti.
+                {threads.total} utas yang Anda simpan untuk dibaca nanti.
               </p>
             </div>
           </div>
         </div>
 
-        <section aria-label="Daftar diskusi tersimpan" className="pb-20">
+        <section aria-label="Daftar utas tersimpan" className="pb-20">
           {threads.data.length === 0 ? (
             <div className="border-border border rounded-xl p-12 sm:p-16 text-center">
               <Bookmark className="mx-auto size-12 text-muted-foreground/40 mb-3" />
               <p className="text-sm font-medium text-muted-foreground">
-                Belum ada diskusi tersimpan.
+                Belum ada utas tersimpan.
               </p>
               <p className="text-muted-foreground mx-auto mt-2 max-w-sm text-sm">
-                Klik ikon bookmark pada diskusi menarik untuk menyimpannya di sini.
+                Klik ikon bookmark pada utas menarik untuk menyimpannya di sini.
               </p>
             </div>
           ) : (

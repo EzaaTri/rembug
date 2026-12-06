@@ -65,7 +65,7 @@ export function ThreadHeader({ thread }: Props) {
                 </Avatar>
               </Link>
               <Button asChild size="sm">
-                <Link href="/threads/create">Buat Postingan</Link>
+                <Link href="/threads/create">Buat Utas</Link>
               </Button>
             </>
           ) : (

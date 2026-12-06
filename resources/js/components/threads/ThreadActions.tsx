@@ -1,23 +1,26 @@
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { usePage } from '@inertiajs/react';
-import { Heart, Heart as HeartFilled, Bookmark, Bookmark as BookmarkFilled } from 'lucide-react';
+import { Heart, Heart as HeartFilled, Bookmark, Bookmark as BookmarkFilled, Flag } from 'lucide-react';
 import { useState } from 'react';
+import { ReportDialog } from './ReportDialog';
 
 type Props = {
   threadSlug: string;
+  threadTitle: string;
   isLiked: boolean;
   likesCount: number;
   isBookmarked: boolean;
 };
 
-export function ThreadActions({ threadSlug, isLiked: initialIsLiked, likesCount: initialLikesCount, isBookmarked: initialIsBookmarked }: Props) {
+export function ThreadActions({ threadSlug, threadTitle, isLiked: initialIsLiked, likesCount: initialLikesCount, isBookmarked: initialIsBookmarked }: Props) {
   const { auth, csrf_token } = usePage<{ auth: { user: { id: string } | null }; csrf_token: string }>().props;
   const csrfToken = csrf_token;
 
   const [isLiked, setIsLiked] = useState(initialIsLiked);
   const [likesCount, setLikesCount] = useState(initialLikesCount);
   const [isBookmarked, setIsBookmarked] = useState(initialIsBookmarked);
+  const [isReportOpen, setIsReportOpen] = useState(false);
 
   const [liking, setLiking] = useState(false);
   const [bookmarking, setBookmarking] = useState(false);
@@ -96,6 +99,22 @@ export function ThreadActions({ threadSlug, isLiked: initialIsLiked, likesCount:
       >
         {isBookmarked ? <BookmarkFilled className="size-4 fill-current" /> : <Bookmark className="size-4" />}
       </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => setIsReportOpen(true)}
+        className="text-xs text-muted-foreground hover:text-destructive"
+        title="Laporkan"
+      >
+        <Flag className="size-4" />
+      </Button>
+
+      <ReportDialog 
+        open={isReportOpen} 
+        onOpenChange={setIsReportOpen} 
+        threadSlug={threadSlug} 
+        title={threadTitle} 
+      />
     </div>
   );
 }

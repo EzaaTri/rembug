@@ -80,14 +80,14 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
       onSuccess: () => {
         toast({
           title: 'Berhasil!',
-          description: 'Postingan berhasil dihapus.',
+          description: 'Utas berhasil dihapus.',
           variant: 'success',
         });
       },
       onError: () => {
         toast({
           title: 'Gagal',
-          description: 'Tidak dapat menghapus postingan.',
+          description: 'Tidak dapat menghapus utas.',
           variant: 'destructive',
         });
       },
@@ -101,14 +101,14 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
           href="/"
           className="text-muted-foreground hover:text-foreground transition-colors"
         >
-          Semua diskusi
+          Semua utas
         </Link>
       </div>
 
       <div className="mb-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="break-words text-xl font-semibold tracking-tight sm:text-3xl">
               {thread.title}
             </h1>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -147,7 +147,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                   variant="ghost"
                   size="icon"
                   className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-                  aria-label="Opsi postingan"
+                  aria-label="Opsi utas"
                 >
                   <MoreVertical className="size-4" />
                 </Button>
@@ -174,8 +174,8 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
         <ConfirmDialog
           open={deleteDialogOpen}
           onOpenChange={setDeleteDialogOpen}
-          title="Hapus Postingan"
-          description="Apakah Anda yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan."
+          title="Hapus Utas"
+          description="Apakah Anda yakin ingin menghapus utas ini? Tindakan ini tidak bisa dibatalkan."
           confirmText="Hapus"
           onConfirm={handleDelete}
         />
@@ -197,15 +197,15 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                 {initials}
               </span>
             )}
-            <div>
+            <div className="flex min-w-0 flex-col">
               <Link
                 href={profileUrl(thread.user)}
-                className="font-medium hover:underline underline-offset-4"
+                className="truncate font-medium hover:underline underline-offset-4"
               >
                 {thread.user.username || thread.user.name}
               </Link>
               <time
-                className="text-muted-foreground text-sm"
+                className="text-muted-foreground text-xs sm:text-sm"
                 dateTime={thread.created_at}
                 title={formatDate(thread.created_at)}
               >
@@ -216,10 +216,10 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
         </div>
       </div>
 
-      <Card className="border-border p-6">
+      <Card className="border-border p-4 sm:p-6">
         <div
           ref={bodyRef}
-          className="text-foreground/90 whitespace-pre-wrap leading-relaxed"
+          className="text-foreground/90 break-words overflow-x-auto whitespace-pre-wrap text-sm sm:text-base leading-relaxed"
           dangerouslySetInnerHTML={{ __html: thread.body }}
         />
 
@@ -227,7 +227,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
           <div className="mt-5 max-w-xl mx-auto w-full">
             {thread.images.length === 1 ? (
               <div
-                className="cursor-zoom-in relative aspect-4/3 bg-muted max-w-md"
+                className="cursor-zoom-in relative aspect-4/3 overflow-hidden rounded-xl border border-border/50 bg-muted max-w-md"
                 onClick={() => {
                   setLightboxSrc(thread.images![0].image_url);
                   setLightboxIndex(0);

@@ -35,7 +35,7 @@ export default function DeleteUser() {
                 <div className="space-y-1">
                     <h2 className="text-base font-semibold text-destructive">Hapus Akun</h2>
                     <p className="text-sm text-muted-foreground">
-                        Menghapus akun akan menghapus seluruh postingan, komentar, dan data Anda secara permanen.
+                        Menghapus akun akan menghapus seluruh utas, komentar, dan data Anda secara permanen.
                     </p>
                 </div>
 
