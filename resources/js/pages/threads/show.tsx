@@ -3,6 +3,7 @@ import { Check, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
+import { profileUrl } from '@/lib/profile-url';
 import { TableOfContents } from '@/components/ui/table-of-contents';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
 import { ThreadMeta } from '@/components/threads/ThreadMeta';
@@ -11,12 +12,12 @@ import { CommentForm } from '@/components/threads/CommentForm';
 import { ThreadActions } from '@/components/threads/ThreadActions';
 
 type Thread = {
-  id: number;
+  id: string;
   title: string;
   slug: string;
   body: string;
   image_url: string | null;
-  images?: { id: number; image_url: string; sort_order: number }[];
+  images?: { id: string; image_url: string; sort_order?: number }[];
   is_pinned: boolean;
   is_locked: boolean;
   views_count: number;
@@ -28,23 +29,25 @@ type Thread = {
   is_liked: boolean;
   is_bookmarked: boolean;
   user: {
-    id: number;
+    id: string;
     name: string;
-    username: string | null;
+    username: string;
     avatar: string | null;
   };
-  tags?: { id: number; name: string; slug: string }[];
+  tags?: { id: string; name: string; slug: string }[];
   comments: {
-    id: number;
+    id: string;
     body: string;
     created_at: string;
-    parent_id: number | null;
+    parent_id: string | null;
     user: {
-      id: number;
+      id: string;
       name: string;
-      username: string | null;
+      username: string;
       avatar: string | null;
     };
+    likes_count: number;
+    is_liked: boolean;
     replies: Thread['comments'];
   }[];
 };
@@ -186,10 +189,10 @@ export default function Show({ thread }: Props) {
                     {thread.user.name.charAt(0)}
                   </div>
                 )}
-                <div>
-                  <div className="font-semibold text-sm">{thread.user.name}</div>
+                <Link href={profileUrl(thread.user)} className="group/author">
+                  <div className="font-semibold text-sm group-hover/author:underline underline-offset-4">{thread.user.name}</div>
                   <div className="text-muted-foreground text-xs">@{thread.user.username || 'user'}</div>
-                </div>
+                </Link>
               </div>
               <div className="border-t border-border/50 pt-4 text-xs text-muted-foreground space-y-2">
                     <div className="flex justify-between">

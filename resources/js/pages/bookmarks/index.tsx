@@ -5,7 +5,7 @@ import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
 import { Bookmark } from 'lucide-react';
 
 type Thread = {
-  id: number;
+  id: string;
   title: string;
   body: string;
   slug: string;
@@ -19,8 +19,8 @@ type Thread = {
   likes_count: number;
   is_liked: boolean;
   is_bookmarked: boolean;
-  user: { id: number; name: string; username: string | null; avatar: string | null };
-  tags?: { id: number; name: string; slug: string }[];
+  user: { id: string; name: string; username: string; avatar: string | null };
+  tags?: { id: string; name: string; slug: string }[];
 };
 
 type Paginated<T> = {

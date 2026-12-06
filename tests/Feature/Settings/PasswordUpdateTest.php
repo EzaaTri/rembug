@@ -38,3 +38,23 @@ test('correct password must be provided to update password', function () {
         ->assertSessionHasErrors('current_password')
         ->assertRedirect('/settings/password');
 });
+
+test('current password can be verified before changing password', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->from('/settings/profile')
+        ->post('/settings/password/verify', [
+            'current_password' => 'password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/settings/profile');
+
+    $this->actingAs($user)
+        ->from('/settings/profile')
+        ->post('/settings/password/verify', [
+            'current_password' => 'wrong-password',
+        ])
+        ->assertSessionHasErrors('current_password')
+        ->assertRedirect('/settings/profile');
+});

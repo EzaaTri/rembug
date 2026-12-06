@@ -9,13 +9,14 @@ use App\Http\Controllers\ThreadBookmarkController;
 use App\Http\Controllers\CommentLikeController;
 use App\Http\Controllers\CommentReportController;
 use App\Http\Controllers\NotificationsController;
+use App\Http\Controllers\UserProfileController;
 
 Route::get('/', [ThreadController::class, 'index'])->name('home');
 Route::get('/api/threads/search', [\App\Http\Controllers\ThreadController::class, 'apiSearch']);
 Route::get('/api/threads', [\App\Http\Controllers\ThreadController::class, 'apiIndex']);
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('/profile', [ThreadController::class, 'profile'])->name('profile');
+    Route::get('/profile', [UserProfileController::class, 'me'])->name('profile');
     Route::get('/bookmarks', [ThreadController::class, 'bookmarks'])->name('bookmarks.index');
     Route::get('/notifications', [NotificationsController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/unread', [NotificationsController::class, 'unread'])->name('notifications.unread');
@@ -45,6 +46,7 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::get('/threads/{thread}', [ThreadController::class, 'show'])->name('threads.show');
+Route::get('/u/{key}', [UserProfileController::class, 'show'])->name('users.show');
 
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';

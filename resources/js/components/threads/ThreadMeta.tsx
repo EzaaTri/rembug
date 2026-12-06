@@ -14,15 +14,16 @@ import { ImageLightbox } from '@/components/ui/image-lightbox';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { profileUrl } from '@/lib/profile-url';
 import { useInitials } from '@/hooks/use-initials';
 
 type Thread = {
-  id: number;
+  id: string;
   title: string;
   slug: string;
   body: string;
   image_url: string | null;
-  images?: { id: number; image_url: string }[];
+  images?: { id: string; image_url: string }[];
   is_pinned: boolean;
   is_locked: boolean;
   views_count: number;
@@ -31,12 +32,12 @@ type Thread = {
   last_activity_at: string | null;
   created_at: string;
   user: {
-    id: number;
+    id: string;
     name: string;
-    username: string | null;
+    username: string;
     avatar: string | null;
   };
-  tags?: { id: number; name: string; slug: string }[];
+  tags?: { id: string; name: string; slug: string }[];
 };
 
 type Props = {
@@ -47,7 +48,7 @@ type Props = {
 
 export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
   const getInitials = useInitials();
-  const { auth } = usePage<{ auth: { user: { id: number } | null } }>().props;
+  const { auth } = usePage<{ auth: { user: { id: string } | null } }>().props;
   const isAuthor = auth?.user?.id === thread.user.id;
   const avatarTone =
     'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300';
@@ -197,9 +198,12 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
               </span>
             )}
             <div>
-              <div className="font-medium">
+              <Link
+                href={profileUrl(thread.user)}
+                className="font-medium hover:underline underline-offset-4"
+              >
                 {thread.user.username || thread.user.name}
-              </div>
+              </Link>
               <time
                 className="text-muted-foreground text-sm"
                 dateTime={thread.created_at}

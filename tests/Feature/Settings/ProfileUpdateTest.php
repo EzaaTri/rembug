@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\OtpCode;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -19,47 +23,101 @@ test('profile information can be updated', function () {
         ->actingAs($user)
         ->patch('/settings/profile', [
             'name' => 'Test User',
-            'email' => 'test@example.com',
+            'username' => $user->username,
         ]);
 
     $response
         ->assertSessionHasNoErrors()
-        ->assertRedirect('/settings/profile');
+        ->assertRedirect('/profile');
 
     $user->refresh();
 
     expect($user->name)->toBe('Test User');
-    expect($user->email)->toBe('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
 });
 
-test('email verification status is unchanged when the email address is unchanged', function () {
+test('profile avatar, username, and bio can be updated', function () {
+    Storage::fake('public');
     $user = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
+    $this->actingAs($user)
         ->patch('/settings/profile', [
-            'name' => 'Test User',
-            'email' => $user->email,
-        ]);
-
-    $response
+            'name' => 'Nama Baru',
+            'username' => 'nama_baru',
+            'bio' => 'Saya suka berdiskusi di Rembug.',
+            'avatar' => UploadedFile::fake()->image('avatar.png', 300, 300),
+            'banner' => UploadedFile::fake()->image('banner.png', 1200, 400),
+        ])
         ->assertSessionHasNoErrors()
-        ->assertRedirect('/settings/profile');
+        ->assertRedirect('/profile');
 
-    expect($user->refresh()->email_verified_at)->not->toBeNull();
+    $user->refresh();
+
+    expect($user->name)->toBe('Nama Baru')
+        ->and($user->username)->toBe('nama_baru')
+        ->and($user->bio)->toBe('Saya suka berdiskusi di Rembug.')
+        ->and($user->avatar)->toStartWith('/storage/avatars/')
+        ->and($user->banner)->toStartWith('/storage/banners/');
+
+    Storage::disk('public')->assertExists(str_replace('/storage/', '', $user->avatar));
+    Storage::disk('public')->assertExists(str_replace('/storage/', '', $user->banner));
+
+    // Remove banner
+    $this->actingAs($user)
+        ->patch('/settings/profile', [
+            'name' => 'Nama Baru',
+            'username' => 'nama_baru',
+            'remove_banner' => true,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/profile');
+
+    expect($user->refresh()->banner)->toBeNull();
 });
 
-test('user can delete their account', function () {
+test('user can update email with otp verification', function () {
+    Mail::fake();
     $user = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
-        ->delete('/settings/profile', [
-            'password' => 'password',
-        ]);
+    // Send OTP to new email
+    $this->actingAs($user)
+        ->post('/settings/email/send-otp', [
+            'new_email' => 'newemail@example.com',
+        ])
+        ->assertSessionHasNoErrors();
 
-    $response
+    $otp = OtpCode::where('email', 'newemail@example.com')->first();
+    expect($otp)->not->toBeNull();
+
+    // Verify OTP
+    $this->actingAs($user)
+        ->post('/settings/email/verify', [
+            'code' => $otp->code,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/profile');
+
+    $user->refresh();
+    expect($user->email)->toBe('newemail@example.com');
+    expect($user->email_verified_at)->not->toBeNull();
+});
+
+test('user can delete their account with otp verification', function () {
+    Mail::fake();
+    $user = User::factory()->create();
+
+    // Send OTP
+    $this->actingAs($user)
+        ->post('/settings/account/send-otp')
+        ->assertSessionHasNoErrors();
+
+    $otp = OtpCode::where('email', $user->email)->first();
+    expect($otp)->not->toBeNull();
+
+    // Verify OTP and delete account
+    $this->actingAs($user)
+        ->delete('/settings/account', [
+            'code' => $otp->code,
+        ])
         ->assertSessionHasNoErrors()
         ->assertRedirect('/');
 
@@ -67,18 +125,15 @@ test('user can delete their account', function () {
     expect($user->fresh())->toBeNull();
 });
 
-test('correct password must be provided to delete account', function () {
+test('invalid otp cannot delete account', function () {
     $user = User::factory()->create();
 
-    $response = $this
-        ->actingAs($user)
+    $this->actingAs($user)
         ->from('/settings/profile')
-        ->delete('/settings/profile', [
-            'password' => 'wrong-password',
-        ]);
-
-    $response
-        ->assertSessionHasErrors('password')
+        ->delete('/settings/account', [
+            'code' => '000000',
+        ])
+        ->assertSessionHasErrors('code')
         ->assertRedirect('/settings/profile');
 
     expect($user->fresh())->not->toBeNull();

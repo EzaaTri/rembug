@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,6 +22,7 @@ class ProfileController extends Controller
         return Inertia::render('settings/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'pendingEmail' => $request->session()->get('pending_email'),
         ]);
     }
 
@@ -29,35 +31,42 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $user = $request->user();
+        $validated = $request->validated();
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar && str_starts_with($user->avatar, '/storage/')) {
+                Storage::disk('public')->delete(substr($user->avatar, strlen('/storage/')));
+            }
+
+            $path = $request->file('avatar')->store('avatars', 'public');
+            $validated['avatar'] = Storage::url($path);
+        } else {
+            unset($validated['avatar']);
         }
 
-        $request->user()->save();
+        if ($request->hasFile('banner')) {
+            if ($user->banner && str_starts_with($user->banner, '/storage/')) {
+                Storage::disk('public')->delete(substr($user->banner, strlen('/storage/')));
+            }
 
-        return to_route('profile.edit');
-    }
+            $path = $request->file('banner')->store('banners', 'public');
+            $validated['banner'] = Storage::url($path);
+        } elseif ($request->boolean('remove_banner')) {
+            if ($user->banner && str_starts_with($user->banner, '/storage/')) {
+                Storage::disk('public')->delete(substr($user->banner, strlen('/storage/')));
+            }
 
-    /**
-     * Delete the user's account.
-     */
-    public function destroy(Request $request): RedirectResponse
-    {
-        $request->validate([
-            'password' => ['required', 'current_password'],
-        ]);
+            $validated['banner'] = null;
+        } else {
+            unset($validated['banner']);
+        }
 
-        $user = $request->user();
+        unset($validated['remove_banner']);
 
-        Auth::logout();
+        $user->fill($validated);
+        $user->save();
 
-        $user->delete();
-
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-
-        return redirect('/');
+        return to_route('profile');
     }
 }

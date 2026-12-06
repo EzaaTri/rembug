@@ -118,32 +118,6 @@ class ThreadController extends Controller
         return response()->json(['data' => $threads]);
     }
 
-    public function profile(Request $request): Response
-    {
-        $user = $request->user()->loadCount(['threads', 'comments', 'likedThreads', 'bookmarkedThreads']);
-
-        $threads = $user->threads()
-            ->with('tags:id,name,slug')
-            ->latest('last_activity_at')
-            ->limit(10)
-            ->get();
-
-        $stats = [
-            'threads_count' => $user->threads_count,
-            'comments_count' => $user->comments_count,
-            'likes_count' => $user->liked_threads_count,
-            'bookmarks_count' => $user->bookmarked_threads_count,
-            'total_views' => $user->threads()->sum('views_count'),
-            'member_since' => $user->created_at->format('F Y'),
-        ];
-
-        return Inertia::render('profile', [
-            'user' => $user,
-            'threads' => $threads,
-            'stats' => $stats,
-        ]);
-    }
-
     public function create(): Response
     {
         return Inertia::render('threads/create', [
@@ -236,7 +210,7 @@ class ThreadController extends Controller
             'images' => ['nullable', 'array', 'max:10'],
             'images.*' => ['image', 'max:2048'],
             'deleted_images' => ['nullable', 'array'],
-            'deleted_images.*' => ['integer'],
+            'deleted_images.*' => ['uuid'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
         ]);
@@ -315,8 +289,9 @@ class ThreadController extends Controller
 
         $thread->delete();
 
-        if (str_contains(url()->previous(), '/profile')) {
-            return redirect()->route('profile');
+        $previous = url()->previous();
+        if (str_contains($previous, '/profile') || str_contains($previous, '/u/')) {
+            return redirect()->back();
         }
 
         return redirect()->route('home');

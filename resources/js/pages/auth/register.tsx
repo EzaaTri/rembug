@@ -11,6 +11,7 @@ import AuthLayout from '@/layouts/auth-layout';
 
 interface RegisterForm {
     name: string;
+    username: string;
     email: string;
     password: string;
     password_confirmation: string;
@@ -19,6 +20,7 @@ interface RegisterForm {
 export default function Register() {
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
         name: '',
+        username: '',
         email: '',
         password: '',
         password_confirmation: '',
@@ -56,6 +58,32 @@ export default function Register() {
                         />
                     </div>
                     <InputError message={errors.name} />
+                </div>
+
+                <div className="grid gap-2">
+                    <Label htmlFor="username">
+                        Username <span className="text-muted-foreground font-normal">(opsional)</span>
+                    </Label>
+                    <div className="relative">
+                        <span className="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm">
+                            @
+                        </span>
+                        <Input
+                            id="username"
+                            type="text"
+                            autoComplete="username"
+                            className="h-11 pl-8"
+                            value={data.username}
+                            onChange={(e) => setData('username', e.target.value.toLowerCase())}
+                            disabled={processing}
+                            placeholder="username"
+                            maxLength={30}
+                        />
+                    </div>
+                    <p className="text-muted-foreground text-xs">
+                        Jika kosong, username dibuat otomatis dan bisa diubah nanti.
+                    </p>
+                    <InputError message={errors.username} />
                 </div>
 
                 <div className="grid gap-2">

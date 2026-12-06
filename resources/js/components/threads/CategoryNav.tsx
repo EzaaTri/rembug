@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type Category = {
-  id: number;
+  id: string;
   name: string;
   slug: string;
   threads_count: number;
@@ -96,7 +96,7 @@ export function Breadcrumb({
 }: {
   activeCategory: string | null;
   categories: Category[];
-  threadCategory?: { id: number; name: string; slug: string };
+  threadCategory?: { id: string; name: string; slug: string };
 }) {
   return (
     <div className="mb-4 flex items-center gap-2 text-sm">

@@ -6,20 +6,20 @@ import { useAppearance } from '@/hooks/use-appearance';
 
 type Props = {
   thread?: {
-    id: number;
+    id: string;
     title: string;
-    category: { id: number; name: string; slug: string };
+    category: { id: string; name: string; slug: string };
     user: {
-      id: number;
+      id: string;
       name: string;
-      username: string | null;
+      username: string;
       avatar: string | null;
     };
   };
 };
 
 export function ThreadHeader({ thread }: Props) {
-  const { auth } = usePage<{ auth: { user: { name: string; avatar: string | null; username: string | null } | null } }>().props;
+  const { auth } = usePage<{ auth: { user: { name: string; avatar: string | null; username: string } | null } }>().props;
   const { appearance, updateAppearance } = useAppearance();
   const isDark =
     appearance === 'dark' ||

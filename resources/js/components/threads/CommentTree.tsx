@@ -10,23 +10,24 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { profileUrl } from '@/lib/profile-url';
 import { useInitials } from '@/hooks/use-initials';
-import { usePage, router } from '@inertiajs/react';
+import { Link, usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { CommentForm } from './CommentForm';
 
 type User = {
-  id: number;
+  id: string;
   name: string;
-  username: string | null;
+  username: string;
   avatar: string | null;
 };
 
 type Comment = {
-  id: number;
+  id: string;
   body: string;
   created_at: string;
-  parent_id: number | null;
+  parent_id: string | null;
   user: User;
   likes_count: number;
   is_liked: boolean;
@@ -58,16 +59,16 @@ export function CommentTree({
   relativeTime,
 }: Props) {
   const [comments, setComments] = useState(initialComments);
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [replyingTo, setReplyingTo] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [targetCommentId, setTargetCommentId] = useState<number | null>(null);
-  const { auth, csrf_token } = usePage<{ auth: { user: { id: number; name: string } | null }, csrf_token: string }>().props;
+  const [targetCommentId, setTargetCommentId] = useState<string | null>(null);
+  const { auth, csrf_token } = usePage<{ auth: { user: { id: string; name: string } | null }, csrf_token: string }>().props;
   const getInitials = useInitials();
   const { toast } = useToast();
 
-  const toggleExpand = (commentId: number) => {
+  const toggleExpand = (commentId: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(commentId)) {
@@ -79,7 +80,7 @@ export function CommentTree({
     });
   };
 
-  const handleDelete = (commentId: number) => {
+  const handleDelete = (commentId: string) => {
     setTargetCommentId(commentId);
     setDeleteDialogOpen(true);
   };
@@ -107,10 +108,10 @@ export function CommentTree({
     setDeleteDialogOpen(false);
   };
 
-  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState('');
 
-  const handleEditSubmit = async (commentId: number, body: string) => {
+  const handleEditSubmit = async (commentId: string, body: string) => {
     try {
       const res = await fetch(`/comments/${commentId}`, {
         method: 'PATCH',
@@ -143,7 +144,7 @@ export function CommentTree({
     }
   };
 
-  const handleReport = async (commentId: number) => {
+  const handleReport = async (commentId: string) => {
     setTargetCommentId(commentId);
     setReportDialogOpen(true);
   };
@@ -177,7 +178,7 @@ export function CommentTree({
     setReportDialogOpen(false);
   };
 
-  const toggleLike = async (commentId: number) => {
+  const toggleLike = async (commentId: string) => {
     if (!auth?.user || !csrf_token) return;
 
     const updateComment = (comments: Comment[]): Comment[] => {
@@ -232,11 +233,19 @@ export function CommentTree({
   const hasReplies = (comment: Comment) => comment.replies.length > 0;
   const showReplyButton = auth?.user && depth < 3;
 
+  const toneIndex = (id: string) => {
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) {
+      hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+    }
+    return hash % AVATAR_TONES.length;
+  };
+
   return (
     <div className="space-y-4">
       {comments.map((comment) => {
         const isExpanded = expanded.has(comment.id);
-        const avatarTone = AVATAR_TONES[comment.user.id % AVATAR_TONES.length];
+        const avatarTone = AVATAR_TONES[toneIndex(comment.user.id)];
         const initials = getInitials(comment.user.name);
 
         return (
@@ -274,9 +283,12 @@ export function CommentTree({
 
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex items-baseline gap-2">
-                    <span className="font-medium text-foreground">
+                    <Link
+                      href={profileUrl(comment.user)}
+                      className="font-medium text-foreground hover:underline underline-offset-4"
+                    >
                       {comment.user.username || comment.user.name}
-                    </span>
+                    </Link>
                     <time
                       className="text-muted-foreground text-xs"
                       dateTime={comment.created_at}

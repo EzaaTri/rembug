@@ -12,7 +12,7 @@ type Props = {
 };
 
 export function ThreadActions({ threadSlug, isLiked: initialIsLiked, likesCount: initialLikesCount, isBookmarked: initialIsBookmarked }: Props) {
-  const { auth, csrf_token } = usePage<{ auth: { user: { id: number } | null }; csrf_token: string }>().props;
+  const { auth, csrf_token } = usePage<{ auth: { user: { id: string } | null }; csrf_token: string }>().props;
   const csrfToken = csrf_token;
 
   const [isLiked, setIsLiked] = useState(initialIsLiked);

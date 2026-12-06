@@ -14,7 +14,7 @@ type SharedProps = {
   auth: {
     user: {
       name: string;
-      username: string | null;
+      username: string;
       avatar: string | null;
     } | null;
   };

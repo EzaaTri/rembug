@@ -34,11 +34,14 @@ class RegisteredUserController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
+            'username' => ['nullable', 'string', 'regex:/^[a-z0-9_-]{3,30}$/', 'unique:users,username'],
             'email' => 'required|string|lowercase|email|max:255',
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
             'name.max' => 'Nama lengkap maksimal 255 karakter.',
+            'username.regex' => 'Username harus 3–30 karakter: huruf kecil, angka, underscore (_) atau strip (-).',
+            'username.unique' => 'Username sudah dipakai.',
             'email.required' => 'Email wajib diisi.',
             'email.lowercase' => 'Email harus menggunakan huruf kecil.',
             'email.email' => 'Format email tidak valid.',
@@ -60,6 +63,7 @@ class RegisteredUserController extends Controller
             // User belum terverifikasi — perbarui data dan kirim ulang OTP
             $existingUser->update([
                 'name' => $request->name,
+                'username' => $request->username,
                 'password' => Hash::make($request->password),
             ]);
 
@@ -67,6 +71,7 @@ class RegisteredUserController extends Controller
         } else {
             $user = User::create([
                 'name' => $request->name,
+                'username' => $request->username,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
             ]);

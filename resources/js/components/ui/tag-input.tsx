@@ -5,9 +5,9 @@ import { Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export type Tag = {
-  id: number;
-  name: string;
-  slug: string;
+    id: string;
+    name: string;
+    slug: string;
 };
 
 interface TagInputProps {

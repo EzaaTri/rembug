@@ -7,7 +7,7 @@ import { FormEventHandler } from 'react';
 
 type Props = {
   threadSlug: string;
-  parentId?: number | null;
+  parentId?: string | null;
   onSuccess?: () => void;
   placeholder?: string;
 };

@@ -8,7 +8,7 @@ import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
 import { cn } from '@/lib/utils';
 
 type Thread = {
-  id: number;
+  id: string;
   title: string;
   body: string;
   slug: string;
@@ -22,11 +22,11 @@ type Thread = {
   is_liked: boolean;
   is_bookmarked: boolean;
   image_url: string | null;
-  images?: { id: number; image_url: string; sort_order: number }[];
-  user: { id: number; name: string; username: string | null; avatar: string | null };
+  images?: { id: string; image_url: string; sort_order?: number }[];
+  user: { id: string; name: string; username: string; avatar: string | null };
 };
 
-type Tag = { id: number; name: string; slug: string; threads_count: number };
+type Tag = { id: string; name: string; slug: string; threads_count: number };
 
 type Paginated<T> = {
   data: T[];

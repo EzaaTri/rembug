@@ -29,11 +29,12 @@ export interface SharedData {
 }
 
 export interface User {
-    id: number;
+    id: string;
     name: string;
-    username: string | null;
+    username: string;
     email: string;
-    avatar?: string;
+    avatar?: string | null;
+    banner?: string | null;
     bio?: string | null;
     email_verified_at: string | null;
     created_at: string;

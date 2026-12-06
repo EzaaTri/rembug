@@ -11,12 +11,12 @@ import { ImageIcon, X, ArrowLeft, Save, Plus } from 'lucide-react';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
 
 type ThreadImage = {
-  id: number;
+  id: string;
   image_url: string;
 };
 
 type Thread = {
-  id: number;
+  id: string;
   title: string;
   body: string;
   slug: string;
@@ -34,7 +34,7 @@ type ImagePreview = {
   id: string;
   url: string;
   file?: File;
-  existingId?: number;
+  existingId?: string;
 };
 
 export default function Edit({ thread, tags }: Props) {
@@ -51,7 +51,7 @@ export default function Edit({ thread, tags }: Props) {
     title: thread.title,
     body: thread.body,
     images: [] as File[],
-    deleted_images: [] as number[],
+    deleted_images: [] as string[],
     tags: thread.tags.map((t) => t.name),
   });
 

@@ -5,14 +5,14 @@ import { useInitials } from '@/hooks/use-initials';
 import { ThreadActions } from './ThreadActions';
 
 type Thread = {
-  id: number;
+  id: string;
   title: string;
   body: string;
   slug: string;
   is_pinned: boolean;
   is_locked: boolean;
   image_url: string | null;
-  images?: { id: number; image_url: string }[];
+  images?: { id: string; image_url: string }[];
   comments_count: number;
   votes_count: number;
   views_count: number;
@@ -20,8 +20,8 @@ type Thread = {
   likes_count: number;
   is_liked: boolean;
   is_bookmarked: boolean;
-  user: { id: number; name: string; username: string | null; avatar: string | null };
-  tags?: { id: number; name: string; slug: string }[];
+  user: { id: string; name: string; username: string; avatar: string | null };
+  tags?: { id: string; name: string; slug: string }[];
 };
 
 type Props = {
@@ -39,12 +39,20 @@ const AVATAR_TONES = [
   'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300',
 ];
 
+function toneIndex(id: string, length: number): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return hash % length;
+}
+
 export function ThreadRow({ thread, searchQuery }: Props) {
   const getInitials = useInitials();
   const initials = getInitials(thread.user.name);
   const activity = timeAgo(thread.last_activity_at);
   const author = thread.user.username ?? thread.user.name;
-  const avatarTone = AVATAR_TONES[thread.user.id % AVATAR_TONES.length];
+  const avatarTone = AVATAR_TONES[toneIndex(thread.user.id, AVATAR_TONES.length)];
 
   const highlightText = (text: string, query?: string | null) => {
     if (!query || !query.trim()) return text;

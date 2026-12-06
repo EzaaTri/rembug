@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('thread_images', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('thread_id')->constrained()->cascadeOnDelete();
+            $table->uuid('id')->primary();
+            $table->foreignUuid('thread_id')->constrained()->cascadeOnDelete();
             $table->string('image_url');
             $table->timestamps();
         });
