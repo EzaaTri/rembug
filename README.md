@@ -8,7 +8,7 @@
 ![Laravel Reverb](https://img.shields.io/badge/WebSocket-Reverb-FF2D20)
 ![Pest](https://img.shields.io/badge/Tested_with-Pest-F4685F)
 
-**Rembug** adalah aplikasi forum diskusi berbasis web modern dengan interaksi **real-time** (komentar, balasan, *like*, solusi, dan notifikasi instan tanpa *refresh* halaman). Dibangun dengan arsitektur *monolith* modern **Laravel 12 + Inertia.js v2 + React 19 (TypeScript)** untuk memberikan pengalaman secepat SPA dengan keamanan dan produktivitas *backend* Laravel.
+**Rembug** adalah aplikasi forum diskusi berbasis web modern dengan interaksi **real-time**. Dibangun dengan arsitektur *monolith* modern **Laravel 12 + Inertia.js v2 + React 19 (TypeScript)** untuk memberikan pengalaman secepat SPA dengan keamanan dan produktivitas *backend* Laravel.
 
 ---
 
@@ -18,7 +18,6 @@
 * **Utas Kaya Konten:** Rich-text editor (TipTap), *multi-image gallery* dengan *lightbox*, daftar isi otomatis (*Table of Contents*), dan pengelompokan topik (`#tag`).
 * **Komentar & Like Real-Time:** Komentar bersarang (*nested replies*), edit/hapus komentar, serta penghitung *like* pada utas & komentar langsung ter-update di layar seluruh pembaca melalui **Laravel Reverb & Echo**.
 * **Mention `@username` Autocomplete:** Ketik `@` di utas maupun komentar untuk mencari pengguna secara langsung dan mengirim notifikasi instan.
-* **Penanda Solusi (*Best Answer*):** Pembuat utas atau moderator dapat menandai komentar terbaik sebagai solusi secara *real-time*.
 * **Pencarian & Filter Cepat:** *Live search preview*, *infinite scroll*, filter topik, urutan (*Terbaru*, *Teramai*, *Terlama*), serta filter rentang waktu (*Hari Ini*, *Minggu Ini*, *Bulan Ini*, *Tahun Ini*).
 
 ### 2. Akun, Profil & Notifikasi
