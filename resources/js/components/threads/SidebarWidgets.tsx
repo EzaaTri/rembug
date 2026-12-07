@@ -29,9 +29,12 @@ type Props = {
   clearSearch: () => void;
   filterSort: string;
   handleFilterChange: (sort: string) => void;
+  filterPeriod?: string;
+  handlePeriodChange?: (period: string) => void;
   tags: { id: string; name: string; slug: string; threads_count?: number }[];
   activeTag: string | null;
   sort: string | null;
+  period?: string | null;
   trendingThreads?: TrendingThread[];
   showTags?: boolean;
   showExtras?: boolean;
@@ -48,9 +51,12 @@ export function SidebarWidgets({
   clearSearch,
   filterSort,
   handleFilterChange,
+  filterPeriod = 'all',
+  handlePeriodChange,
   tags,
   activeTag,
   sort,
+  period,
   trendingThreads = [],
   showTags = true,
   showExtras = true,
@@ -106,10 +112,10 @@ export function SidebarWidgets({
         )}
 
         <div className="border-t border-border/60 pt-3">
-          <div className="grid grid-cols-2 gap-1.5">
+          <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Urutan</p>
+          <div className="grid grid-cols-3 gap-1.5">
             {[
               { val: 'latest', label: 'Terbaru' },
-              { val: 'popular', label: 'Populer' },
               { val: 'most_commented', label: 'Teramai' },
               { val: 'oldest', label: 'Terlama' },
             ].map(({ val, label }) => (
@@ -118,64 +124,56 @@ export function SidebarWidgets({
                 type="button"
                 onClick={() => handleFilterChange(val)}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-center',
+                  'px-2 py-1.5 rounded-md text-xs font-medium transition-colors text-center',
                   filterSort === val ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
                 {label}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => handleFilterChange('pinned')}
-              className={cn(
-                'col-span-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-center',
-                filterSort === 'pinned' ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
-            >
-              Disematkan
-            </button>
           </div>
         </div>
-      </div>
 
-      {/* Tags */}
-      {showTags && tags.length > 0 && (
-        <div className="rounded-xl border border-border bg-card p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Topik</h2>
-            {activeTag && (
-              <Link
-                href={sort && sort !== 'latest' ? `/?sort=${sort}` : '/'}
-                className="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-4"
-              >
-                Reset
-              </Link>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {tags.map((tag) => (
-              <Link
-                key={tag.id}
-                href={activeTag === tag.slug ? `/?${sort && sort !== 'latest' ? `sort=${sort}` : ''}` : `/?tag=${tag.slug}${sort && sort !== 'latest' ? `&sort=${sort}` : ''}`}
+        {handlePeriodChange && (
+          <div className="mt-3 border-t border-border/60 pt-3">
+            <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Rentang Waktu</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { val: 'today', label: 'Hari Ini' },
+                { val: 'week', label: 'Minggu Ini' },
+                { val: 'month', label: 'Bulan Ini' },
+                { val: 'year', label: 'Tahun Ini' },
+              ].map(({ val, label }) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => handlePeriodChange(filterPeriod === val ? 'all' : val)}
+                  className={cn(
+                    'px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-center',
+                    filterPeriod === val
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => handlePeriodChange('all')}
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors border',
-                  activeTag === tag.slug
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground',
+                  'col-span-2 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors text-center',
+                  filterPeriod === 'all'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
-                <span>#{tag.name}</span>
-                {tag.threads_count !== undefined && tag.threads_count > 0 && (
-                  <span className={cn('text-[10px] tabular-nums', activeTag === tag.slug ? 'opacity-80' : 'text-muted-foreground/70')}>
-                    {tag.threads_count}
-                  </span>
-                )}
-              </Link>
-            ))}
+                Semua Waktu
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Trending Discussions */}
       {showExtras && trendingThreads.length > 0 && (

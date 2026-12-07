@@ -14,6 +14,13 @@ type ReportDialogProps = {
     title: string;
 };
 
+const PRESET_REASONS = [
+    'Spam atau promosi',
+    'Bahasa kasar / pelecehan',
+    'Informasi menyesatkan',
+    'Di luar topik',
+];
+
 export function ReportDialog({ open, onOpenChange, threadSlug, title }: ReportDialogProps) {
     const { toast } = useToast();
     const form = useForm({
@@ -59,6 +66,22 @@ export function ReportDialog({ open, onOpenChange, threadSlug, title }: ReportDi
                 <form onSubmit={submit} className="space-y-4">
                     <div className="space-y-2">
                         <Label htmlFor="reason">Alasan laporan</Label>
+                        <div className="flex flex-wrap gap-1.5">
+                            {PRESET_REASONS.map((preset) => (
+                                <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() => form.setData('reason', preset)}
+                                    className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                                        form.data.reason === preset
+                                            ? 'border-primary bg-primary/10 text-primary font-medium'
+                                            : 'border-border text-muted-foreground hover:bg-muted'
+                                    }`}
+                                >
+                                    {preset}
+                                </button>
+                            ))}
+                        </div>
                         <Input
                             id="reason"
                             value={form.data.reason}

@@ -60,19 +60,80 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
-  // Add ids to headings so TableOfContents can link to them
+  // Tambahkan id heading untuk daftar isi & ubah @username di teks menjadi link profil
   useEffect(() => {
-    const headings = bodyRef.current?.querySelectorAll('h1, h2, h3, h4, h5, h6');
-    if (!headings) return;
+    const container = bodyRef.current;
+    if (!container) return;
+
+    const headings = container.querySelectorAll('h1, h2, h3, h4, h5, h6');
     const seen = new Map<string, number>();
     headings.forEach((el, index) => {
-      const tagName = el.tagName.toLowerCase();
       const baseId = slugify(el.textContent || '') || `heading-${index}`;
       const count = seen.get(baseId) || 0;
       seen.set(baseId, count + 1);
       const id = count > 0 ? `${baseId}-${count}` : baseId;
       el.setAttribute('id', id);
     });
+
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let currentNode = walker.nextNode();
+    while (currentNode) {
+      const parentTag = currentNode.parentElement?.tagName;
+      if (
+        parentTag &&
+        !['A', 'CODE', 'PRE', 'SCRIPT', 'STYLE'].includes(parentTag) &&
+        currentNode.nodeValue &&
+        /(?:^|\s)@[a-zA-Z0-9_.-]{2,30}/.test(currentNode.nodeValue)
+      ) {
+        textNodes.push(currentNode as Text);
+      }
+      currentNode = walker.nextNode();
+    }
+
+    textNodes.forEach((node) => {
+      const text = node.nodeValue ?? '';
+      const regex = /(^|\s)(@[a-zA-Z0-9_.-]{2,30})/g;
+      const frag = document.createDocumentFragment();
+      let lastIndex = 0;
+      let match: RegExpExecArray | null;
+
+      while ((match = regex.exec(text)) !== null) {
+        const leadingSpace = match[1];
+        const mentionText = match[2];
+        const username = mentionText.slice(1);
+        const matchStart = match.index + leadingSpace.length;
+
+        if (matchStart > lastIndex) {
+          frag.appendChild(document.createTextNode(text.slice(lastIndex, matchStart)));
+        }
+
+        const anchor = document.createElement('a');
+        anchor.href = `/u/${username}`;
+        anchor.dataset.mention = username;
+        anchor.className = 'text-primary font-medium hover:underline underline-offset-2';
+        anchor.textContent = mentionText;
+        frag.appendChild(anchor);
+
+        lastIndex = matchStart + mentionText.length;
+      }
+
+      if (lastIndex < text.length) {
+        frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+      }
+
+      node.parentNode?.replaceChild(frag, node);
+    });
+
+    const handleMentionClick = (e: MouseEvent) => {
+      const anchor = (e.target as HTMLElement | null)?.closest('a[data-mention]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      e.preventDefault();
+      router.visit(anchor.getAttribute('href') || '/');
+    };
+
+    container.addEventListener('click', handleMentionClick);
+    return () => container.removeEventListener('click', handleMentionClick);
   }, [thread.body]);
 
   const handleDelete = () => {
@@ -184,7 +245,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
           <div className="flex items-center gap-3">
             {thread.user.avatar ? (
               <Avatar className="size-10">
-                <AvatarImage src={thread.user.avatar} alt="" />
+                <AvatarImage src={thread.user.avatar} alt={thread.user.name} className="object-cover" />
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
             ) : (

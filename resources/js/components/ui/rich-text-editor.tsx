@@ -3,9 +3,9 @@
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Bold, Italic } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-
-import { usePage } from '@inertiajs/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MentionDropdown } from '@/components/ui/mention-dropdown';
+import { type MentionUser, useUserMentionSearch } from '@/hooks/use-user-mention-search';
 
 type Props = {
   value: string;
@@ -14,45 +14,135 @@ type Props = {
   disabled?: boolean;
 };
 
+type EditorMentionState = {
+  from: number;
+  to: number;
+  query: string;
+};
+
+function getMentionFromEditor(editor: Editor): EditorMentionState | null {
+  const { selection } = editor.state;
+  if (!selection.empty) return null;
+
+  const { $from } = selection;
+  const textBefore = $from.parent.textBetween(0, $from.parentOffset, '\0', '\0');
+  const match = textBefore.match(/(?:^|\s)@([a-zA-Z0-9_.-]{0,30})$/);
+  if (!match) return null;
+
+  const query = match[1];
+  const to = selection.from;
+  const from = to - query.length - 1;
+  return { from, to, query };
+}
+
 export function RichTextEditor({ value, onChange, className = '', disabled = false }: Props) {
-  const { csrf_token } = usePage().props as { csrf_token?: string };
   const isSyncing = useRef(false);
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
+  const [mention, setMention] = useState<EditorMentionState | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+
+  const { users, loading } = useUserMentionSearch(mention ? mention.query : null);
+
+  const mentionRef = useRef<EditorMentionState | null>(null);
+  const usersRef = useRef<MentionUser[]>([]);
+  const selectedIndexRef = useRef(0);
+  const editorRef = useRef<Editor | null>(null);
+
+  mentionRef.current = mention;
+  usersRef.current = users;
+  selectedIndexRef.current = selectedIndex;
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [mention?.query, users.length]);
+
+  const handleSelectMention = useCallback((user: MentionUser) => {
+    const activeMention = mentionRef.current;
+    const currentEditor = editorRef.current;
+    if (!activeMention || !currentEditor) return;
+
+    currentEditor
+      .chain()
+      .focus()
+      .insertContentAt({ from: activeMention.from, to: activeMention.to }, `@${user.username} `)
+      .run();
+
+    setMention(null);
+  }, []);
 
   const editor = useEditor({
-    extensions: [
-      StarterKit,
-    ],
+    extensions: [StarterKit],
     content: value,
     editorProps: {
       attributes: {
         class: 'focus:outline-none prose prose-sm',
       },
+      handleKeyDown: (_view, event) => {
+        const activeMention = mentionRef.current;
+        const activeUsers = usersRef.current;
+        if (!activeMention) return false;
+
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setMention(null);
+          return true;
+        }
+
+        if (activeUsers.length === 0) return false;
+
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          setSelectedIndex((prev) => (prev + 1) % activeUsers.length);
+          return true;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          setSelectedIndex((prev) => (prev - 1 + activeUsers.length) % activeUsers.length);
+          return true;
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          event.preventDefault();
+          const target = activeUsers[selectedIndexRef.current] ?? activeUsers[0];
+          if (target) handleSelectMention(target);
+          return true;
+        }
+
+        return false;
+      },
     },
-    onUpdate: ({ editor }: { editor: Editor }) => {
+    onUpdate: ({ editor: ed }: { editor: Editor }) => {
       if (!isSyncing.current) {
-        onChange(editor.getHTML());
+        onChange(ed.getHTML());
       }
-      setIsBold(editor.isActive('bold'));
-      setIsItalic(editor.isActive('italic'));
+      setIsBold(ed.isActive('bold'));
+      setIsItalic(ed.isActive('italic'));
+      setMention(getMentionFromEditor(ed));
     },
-    onSelectionUpdate: ({ editor }: { editor: Editor }) => {
-      setIsBold(editor.isActive('bold'));
-      setIsItalic(editor.isActive('italic'));
+    onSelectionUpdate: ({ editor: ed }: { editor: Editor }) => {
+      setIsBold(ed.isActive('bold'));
+      setIsItalic(ed.isActive('italic'));
+      setMention(getMentionFromEditor(ed));
     },
-    onCreate: ({ editor }: { editor: Editor }) => {
+    onBlur: () => {
+      setTimeout(() => setMention(null), 150);
+    },
+    onCreate: ({ editor: ed }: { editor: Editor }) => {
+      editorRef.current = ed;
       if (value) {
         isSyncing.current = true;
-        editor.commands.setContent(value);
+        ed.commands.setContent(value);
         isSyncing.current = false;
       }
-      // Sinkronisasi konten awal ke form data agar tidak kosong saat submit
-      onChange(editor.getHTML());
-      setIsBold(editor.isActive('bold'));
-      setIsItalic(editor.isActive('italic'));
+      onChange(ed.getHTML());
+      setIsBold(ed.isActive('bold'));
+      setIsItalic(ed.isActive('italic'));
     },
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   useEffect(() => {
     if (editor && !isSyncing.current && editor.getHTML() !== value) {
@@ -65,39 +155,55 @@ export function RichTextEditor({ value, onChange, className = '', disabled = fal
   const editorClass = `min-h-[220px] rounded-md border border-input bg-transparent p-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 leading-relaxed ${disabled ? 'disabled:cursor-not-allowed disabled:opacity-50' : ''} ${className}`;
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="relative flex flex-col gap-1">
       {!disabled && (
-        <div className="flex items-center gap-1 px-2 py-1.5 border-b border-input bg-muted/50 rounded-t-md">
-          <button
-            type="button"
-            onClick={() => {
-              editor?.commands.focus();
-              editor?.commands.toggleBold();
-              setIsBold(editor.isActive('bold'));
-            }}
-            className={`p-1.5 rounded hover:bg-accent transition-colors ${isBold ? 'bg-accent' : ''}`}
-            disabled={disabled}
-            title="Bold (Ctrl+B)"
-          >
-            <Bold className={`w-4 h-4 ${isBold ? 'text-accent-foreground' : 'text-muted-foreground'}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              editor?.commands.focus();
-              editor?.commands.toggleItalic();
-              setIsItalic(editor.isActive('italic'));
-            }}
-            className={`p-1.5 rounded hover:bg-accent transition-colors ${isItalic ? 'bg-accent' : ''}`}
-            disabled={disabled}
-            title="Italic (Ctrl+I)"
-          >
-            <Italic className={`w-4 h-4 ${isItalic ? 'text-accent-foreground' : 'text-muted-foreground'}`} />
-          </button>
+        <div className="flex items-center justify-between gap-1 px-2 py-1.5 border-b border-input bg-muted/50 rounded-t-md">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                editor?.commands.focus();
+                editor?.commands.toggleBold();
+                if (editor) setIsBold(editor.isActive('bold'));
+              }}
+              className={`p-1.5 rounded hover:bg-accent transition-colors ${isBold ? 'bg-accent' : ''}`}
+              disabled={disabled}
+              title="Bold (Ctrl+B)"
+            >
+              <Bold className={`w-4 h-4 ${isBold ? 'text-accent-foreground' : 'text-muted-foreground'}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                editor?.commands.focus();
+                editor?.commands.toggleItalic();
+                if (editor) setIsItalic(editor.isActive('italic'));
+              }}
+              className={`p-1.5 rounded hover:bg-accent transition-colors ${isItalic ? 'bg-accent' : ''}`}
+              disabled={disabled}
+              title="Italic (Ctrl+I)"
+            >
+              <Italic className={`w-4 h-4 ${isItalic ? 'text-accent-foreground' : 'text-muted-foreground'}`} />
+            </button>
+          </div>
+          <span className="text-[11px] text-muted-foreground">
+            Ketik <span className="font-medium text-foreground">@username</span> untuk menyebut pengguna
+          </span>
         </div>
       )}
-      <div className={editorClass}>
-        <EditorContent editor={editor} />
+      <div className="relative">
+        <div className={editorClass}>
+          <EditorContent editor={editor} />
+        </div>
+        {mention && !disabled && (
+          <MentionDropdown
+            users={users}
+            loading={loading}
+            selectedIndex={selectedIndex}
+            onSelect={handleSelectMention}
+            onHover={setSelectedIndex}
+          />
+        )}
       </div>
     </div>
   );

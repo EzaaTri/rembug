@@ -76,7 +76,12 @@ export default function BookmarksIndex({ threads }: Props) {
                   <ThreadRow key={thread.id} thread={thread} />
                 ))}
               </ul>
-              <Pagination meta={threads} />
+              <Pagination
+                currentPage={threads.current_page}
+                lastPage={threads.last_page}
+                prevPageUrl={threads.prev_page_url}
+                nextPageUrl={threads.next_page_url}
+              />
             </>
           )}
         </section>

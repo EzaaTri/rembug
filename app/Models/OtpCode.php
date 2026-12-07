@@ -17,6 +17,11 @@ class OtpCode extends Model
         'expires_at' => 'datetime',
     ];
 
+    public static function generateCode(): string
+    {
+        return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
     public function isExpired(): bool
     {
         return now()->after($this->expires_at);

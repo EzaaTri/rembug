@@ -11,19 +11,19 @@ Route::middleware('auth')->group(function () {
     Route::redirect('settings', 'settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('settings/profile', [ProfileController::class, 'update'])->middleware('throttle:20,1')->name('profile.update');
 
     // Email update with OTP verification
-    Route::post('settings/email/send-otp', [EmailUpdateController::class, 'sendOtp'])->name('email.send-otp');
-    Route::post('settings/email/verify', [EmailUpdateController::class, 'verifyOtp'])->name('email.verify');
+    Route::post('settings/email/send-otp', [EmailUpdateController::class, 'sendOtp'])->middleware('throttle:5,1')->name('email.send-otp');
+    Route::post('settings/email/verify', [EmailUpdateController::class, 'verifyOtp'])->middleware('throttle:10,1')->name('email.verify');
 
     // Account deletion with OTP verification
-    Route::post('settings/account/send-otp', [AccountDeleteController::class, 'sendOtp'])->name('account.send-otp');
-    Route::delete('settings/account', [AccountDeleteController::class, 'destroy'])->name('account.destroy');
+    Route::post('settings/account/send-otp', [AccountDeleteController::class, 'sendOtp'])->middleware('throttle:5,1')->name('account.send-otp');
+    Route::delete('settings/account', [AccountDeleteController::class, 'destroy'])->middleware('throttle:10,1')->name('account.destroy');
 
     Route::get('settings/password', [PasswordController::class, 'edit'])->name('password.edit');
-    Route::post('settings/password/verify', [PasswordController::class, 'verifyCurrent'])->name('password.verify');
-    Route::put('settings/password', [PasswordController::class, 'update'])->name('password.update');
+    Route::post('settings/password/verify', [PasswordController::class, 'verifyCurrent'])->middleware('throttle:10,1')->name('password.verify');
+    Route::put('settings/password', [PasswordController::class, 'update'])->middleware('throttle:10,1')->name('password.update');
 
     Route::get('settings/appearance', function () {
         return Inertia::render('settings/appearance');

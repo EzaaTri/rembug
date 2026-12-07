@@ -81,7 +81,7 @@ class RegisteredUserController extends Controller
             ->where('used', false)
             ->update(['used' => true]);
 
-        $code = substr(str_shuffle('0123456789'), 0, 6);
+        $code = OtpCode::generateCode();
 
         OtpCode::create([
             'email' => $request->email,

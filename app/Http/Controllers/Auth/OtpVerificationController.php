@@ -16,7 +16,7 @@ use Illuminate\Validation\Rules;
 
 class OtpVerificationController extends Controller
 {
-    public function create(Request $request): \Inertia\Response
+    public function create(Request $request): \Inertia\Response|RedirectResponse
     {
         $email = $request->session()->get('otp_email');
 
@@ -58,6 +58,7 @@ class OtpVerificationController extends Controller
         $otp->update(['used' => true]);
 
         Auth::login($user);
+        $request->session()->regenerate();
 
         $request->session()->forget('otp_email');
 
@@ -92,9 +93,7 @@ class OtpVerificationController extends Controller
             ->where('used', false)
             ->update(['used' => true]);
 
-        $code = Str::random(6);
-        // Pastikan kode hanya angka
-        $code = substr(str_shuffle('0123456789'), 0, 6);
+        $code = OtpCode::generateCode();
 
         OtpCode::create([
             'email' => $request->email,

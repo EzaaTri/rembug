@@ -2,8 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Channels\SafeBroadcastChannel;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
 class CommentReplyNotification extends Notification
@@ -23,7 +24,7 @@ class CommentReplyNotification extends Notification
 
     public function via($notifiable): array
     {
-        return ['database'];
+        return ['database', SafeBroadcastChannel::class];
     }
 
     public function toDatabase($notifiable): array
@@ -32,7 +33,15 @@ class CommentReplyNotification extends Notification
             'thread_slug' => $this->threadSlug,
             'thread_title' => $this->threadTitle,
             'replyer_name' => $this->replyerName,
-            'message' => "{$this->replyerName} membalas thread \"{$this->threadTitle}\".",
+            'message' => "{$this->replyerName} membalas di utas \"{$this->threadTitle}\".",
         ];
+    }
+
+    public function toBroadcast($notifiable): BroadcastMessage
+    {
+        return (new BroadcastMessage([
+            ...$this->toDatabase($notifiable),
+            'created_at' => now()->toIso8601String(),
+        ]))->onConnection('sync');
     }
 }

@@ -16,10 +16,10 @@ class ProfileUpdateRequest extends FormRequest
             'bio.max' => 'Bio maksimal 160 karakter.',
             'avatar.image' => 'Avatar harus berupa file gambar.',
             'avatar.mimes' => 'Format avatar harus JPG, PNG, atau WEBP.',
-            'avatar.max' => 'Ukuran avatar maksimal 2MB.',
+            'avatar.max' => 'Ukuran avatar maksimal 5MB.',
             'banner.image' => 'Banner harus berupa file gambar.',
             'banner.mimes' => 'Format banner harus JPG, PNG, atau WEBP.',
-            'banner.max' => 'Ukuran banner maksimal 4MB.',
+            'banner.max' => 'Ukuran banner maksimal 8MB.',
             'username.regex' => 'Username harus 3–30 karakter: huruf kecil, angka, underscore (_) atau strip (-).',
             'username.unique' => 'Username sudah dipakai.',
         ];
@@ -35,8 +35,8 @@ class ProfileUpdateRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'bio' => ['nullable', 'string', 'max:160'],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'banner' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'remove_banner' => ['nullable', 'boolean'],
 
             'username' => [

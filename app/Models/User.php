@@ -72,10 +72,7 @@ class User extends Authenticatable
         });
     }
 
-    /**
-     * Buat username unik dari nama: huruf/angka lowercase + sufiks acak 6 karakter.
-     * Contoh: "Budi Santoso" → "budisantoso_k3x9ab". Pengguna bisa mengubahnya nanti.
-     */
+    // Buat username unik dari nama + sufiks acak 6 karakter
     public static function generateUsername(string $name): string
     {
         $base = substr(preg_replace('/[^a-z0-9]/', '', Str::lower(Str::ascii($name))) ?? '', 0, 20);

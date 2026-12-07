@@ -2,8 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Channels\SafeBroadcastChannel;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
 class CommentLikeNotification extends Notification
@@ -23,7 +24,7 @@ class CommentLikeNotification extends Notification
 
     public function via($notifiable): array
     {
-        return ['database'];
+        return ['database', SafeBroadcastChannel::class];
     }
 
     public function toDatabase($notifiable): array
@@ -32,7 +33,15 @@ class CommentLikeNotification extends Notification
             'thread_slug' => $this->threadSlug,
             'thread_title' => $this->threadTitle,
             'liker_name' => $this->likerName,
-            'message' => "{$this->likerName} menyukai komentar Anda di thread \"{$this->threadTitle}\".",
+            'message' => "{$this->likerName} menyukai komentar Anda di utas \"{$this->threadTitle}\".",
         ];
+    }
+
+    public function toBroadcast($notifiable): BroadcastMessage
+    {
+        return (new BroadcastMessage([
+            ...$this->toDatabase($notifiable),
+            'created_at' => now()->toIso8601String(),
+        ]))->onConnection('sync');
     }
 }

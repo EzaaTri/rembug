@@ -2,8 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\BestAnswerUpdated;
+use App\Models\Comment;
 use App\Models\Thread;
+use App\Models\User;
+use App\Notifications\UserMentionedNotification;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -13,10 +20,11 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 class ThreadController extends Controller
 {
+    // Tampilkan daftar utas di beranda dengan filter tag, pencarian, urutan, dan waktu
     public function index(Request $request): Response
     {
         $threads = Thread::query()
-            ->with(['user:id,name,username', 'tags:id,name,slug', 'images:id,thread_id,image_url'])
+            ->with(['user:id,name,username,avatar', 'tags:id,name,slug', 'images:id,thread_id,image_url'])
             ->withCount(['comments', 'likes'])
             ->when($request->user(), function ($query, $user) {
                 $query->withExists(['likes as is_liked' => fn($q) => $q->where('user_id', $user->id)])
@@ -26,11 +34,13 @@ class ThreadController extends Controller
                 $query->whereHas('tags', fn ($q) => $q->where('slug', $tagSlug));
             })
             ->when($request->query('search'), function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('title', 'ILIKE', '%' . $search . '%')
-                        ->orWhere('body', 'ILIKE', '%' . $search . '%');
+                $like = '%' . mb_strtolower($search) . '%';
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(title) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(body) LIKE ?', [$like]);
                 });
             })
+            ->tap(fn ($query) => $this->applyPeriodFilter($query, $request->query('period')))
             ->when($request->query('sort') === 'popular', function ($query) {
                 $query->orderByDesc('likes_count')->orderByDesc('views_count');
             })
@@ -39,6 +49,12 @@ class ThreadController extends Controller
             })
             ->when($request->query('sort') === 'oldest', function ($query) {
                 $query->orderBy('created_at', 'asc');
+            })
+            ->when($request->query('sort') === 'unanswered', function ($query) {
+                $query->doesntHave('comments')->orderByDesc('created_at');
+            })
+            ->when($request->query('sort') === 'solved', function ($query) {
+                $query->whereNotNull('best_comment_id')->orderByDesc('last_activity_at');
             })
             ->when($request->query('sort') === 'pinned', function ($query) {
                 $query->where('is_pinned', true)->orderByDesc('last_activity_at');
@@ -50,7 +66,7 @@ class ThreadController extends Controller
             ->withQueryString();
 
         $trendingThreads = Thread::query()
-            ->with(['user:id,name,username'])
+            ->with(['user:id,name,username,avatar'])
             ->withCount(['comments', 'likes'])
             ->orderByDesc('likes_count')
             ->orderByDesc('threads.comments_count')
@@ -69,13 +85,15 @@ class ThreadController extends Controller
             'activeTag' => $request->query('tag'),
             'search' => $request->query('search'),
             'sort' => $request->query('sort', 'latest'),
+            'period' => $request->query('period', 'all'),
         ]);
     }
 
+    // Endpoint JSON untuk infinite scroll daftar utas
     public function apiIndex(Request $request)
     {
         $threads = Thread::query()
-            ->with(['user:id,name,username', 'tags:id,name,slug', 'images:id,thread_id,image_url'])
+            ->with(['user:id,name,username,avatar', 'tags:id,name,slug', 'images:id,thread_id,image_url'])
             ->withCount(['comments', 'likes'])
             ->when($request->user(), function ($query, $user) {
                 $query->withExists(['likes as is_liked' => fn($q) => $q->where('user_id', $user->id)])
@@ -85,11 +103,13 @@ class ThreadController extends Controller
                 $query->whereHas('tags', fn ($q) => $q->where('slug', $tagSlug));
             })
             ->when($request->query('search'), function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('title', 'ILIKE', '%' . $search . '%')
-                        ->orWhere('body', 'ILIKE', '%' . $search . '%');
+                $like = '%' . mb_strtolower($search) . '%';
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(title) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(body) LIKE ?', [$like]);
                 });
             })
+            ->tap(fn ($query) => $this->applyPeriodFilter($query, $request->query('period')))
             ->when($request->query('sort') === 'popular', function ($query) {
                 $query->orderByDesc('likes_count')->orderByDesc('views_count');
             })
@@ -98,6 +118,12 @@ class ThreadController extends Controller
             })
             ->when($request->query('sort') === 'oldest', function ($query) {
                 $query->orderBy('created_at', 'asc');
+            })
+            ->when($request->query('sort') === 'unanswered', function ($query) {
+                $query->doesntHave('comments')->orderByDesc('created_at');
+            })
+            ->when($request->query('sort') === 'solved', function ($query) {
+                $query->whereNotNull('best_comment_id')->orderByDesc('last_activity_at');
             })
             ->when($request->query('sort') === 'pinned', function ($query) {
                 $query->where('is_pinned', true)->orderByDesc('last_activity_at');
@@ -110,6 +136,7 @@ class ThreadController extends Controller
         return response()->json($threads);
     }
 
+    // Endpoint JSON untuk pratinjau pencarian cepat utas
     public function apiSearch(Request $request)
     {
         $search = $request->query('q');
@@ -120,7 +147,7 @@ class ThreadController extends Controller
         }
 
         $threads = Thread::query()
-            ->with(['user:id,name,username'])
+            ->with(['user:id,name,username,avatar'])
             ->where(function ($q) use ($search) {
                 $q->where('title', 'ILIKE', '%' . $search . '%')
                     ->orWhere('body', 'ILIKE', '%' . $search . '%');
@@ -139,14 +166,15 @@ class ThreadController extends Controller
         ]);
     }
 
+    // Simpan utas baru beserta gambar, tag, dan notifikasi @mention
     public function store(Request $request)
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string'],
-            'image' => ['nullable', 'image', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'images' => ['nullable', 'array', 'max:10'],
-            'images.*' => ['image', 'max:2048'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
         ]);
@@ -193,6 +221,8 @@ class ThreadController extends Controller
             }
         }
 
+        $this->notifyMentionedUsers($thread, $thread->body, '', $request->user());
+
         $thread->load([
             'user:id,name,username,avatar',
             'tags:id,name,slug',
@@ -213,6 +243,7 @@ class ThreadController extends Controller
         ]);
     }
 
+    // Perbarui utas milik pengguna
     public function update(Request $request, Thread $thread)
     {
         $this->authorize('update', $thread);
@@ -220,16 +251,16 @@ class ThreadController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string'],
-            'image' => ['nullable', 'image', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'images' => ['nullable', 'array', 'max:10'],
-            'images.*' => ['image', 'max:2048'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
             'deleted_images' => ['nullable', 'array'],
             'deleted_images.*' => ['uuid'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
         ]);
 
-        // Handle deleted existing images
+        // Hapus gambar lama yang dipilih untuk dihapus
         if (!empty($validated['deleted_images'])) {
             $toDelete = $thread->images()->whereIn('id', $validated['deleted_images'])->get();
             foreach ($toDelete as $img) {
@@ -240,7 +271,7 @@ class ThreadController extends Controller
 
         $imageUrl = $thread->image_url;
         if ($request->hasFile('image')) {
-            // Delete old image if exists
+            // Hapus gambar utama lama jika ada
             if ($thread->image_url) {
                 Storage::disk('public')->delete(str_replace('/storage/', '', $thread->image_url));
             }
@@ -256,11 +287,13 @@ class ThreadController extends Controller
             }
         }
 
-        // Sync primary image_url from remaining images if needed
+        // Sinkronkan gambar utama dari sisa gambar yang ada
         $firstImage = $thread->images()->first();
         if (!$request->hasFile('image')) {
             $imageUrl = $firstImage ? $firstImage->image_url : null;
         }
+
+        $previousBody = (string) $thread->body;
 
         $thread->update([
             'title' => $validated['title'],
@@ -268,6 +301,8 @@ class ThreadController extends Controller
             'image_url' => $imageUrl,
             'last_activity_at' => now(),
         ]);
+
+        $this->notifyMentionedUsers($thread, $thread->body, $previousBody, $request->user());
 
         if (!empty($validated['tags'])) {
             $tagIds = [];
@@ -289,6 +324,7 @@ class ThreadController extends Controller
         return redirect()->route('threads.show', $thread);
     }
 
+    // Hapus utas beserta seluruh file gambarnya
     public function destroy(Thread $thread)
     {
         $this->authorize('delete', $thread);
@@ -314,7 +350,7 @@ class ThreadController extends Controller
     public function uploadImage(Request $request)
     {
         $request->validate([
-            'image' => ['required', 'image', 'max:2048'],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
         ]);
 
         $path = $request->file('image')->store('threads/content', 'public');
@@ -323,6 +359,7 @@ class ThreadController extends Controller
         return response()->json(['url' => $url]);
     }
 
+    // Tampilkan halaman detail utas beserta komentar bersarang dan metadata SEO
     public function show(Thread $thread): Response
     {
         $thread->increment('views_count');
@@ -365,11 +402,100 @@ class ThreadController extends Controller
             },
         ]);
 
+        $plainDescription = Str::limit(
+            trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($thread->body), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? ''),
+            160
+        );
+        $ogImage = $thread->image_url
+            ?? $thread->images->first()?->image_url
+            ?? '/favicon.png';
+
         return Inertia::render('threads/show', [
             'thread' => $thread,
+            'seo' => [
+                'title' => $thread->title,
+                'description' => $plainDescription,
+                'image' => url($ogImage),
+                'url' => route('threads.show', $thread),
+            ],
         ]);
     }
 
+    // Toggle solusi terbaik (hanya pemilik utas atau staf)
+    public function markBestAnswer(Request $request, Thread $thread, Comment $comment)
+    {
+        if ($thread->user_id !== $request->user()->id && !$request->user()->isStaff()) {
+            abort(403);
+        }
+
+        if ($comment->thread_id !== $thread->id) {
+            abort(404);
+        }
+
+        $nextBestId = $thread->best_comment_id === $comment->id ? null : $comment->id;
+        $thread->update(['best_comment_id' => $nextBestId]);
+
+        try {
+            broadcast(new BestAnswerUpdated((string) $thread->id, $nextBestId ? (string) $nextBestId : null));
+        } catch (BroadcastException $e) {
+            Log::warning('Broadcast solusi terbaik gagal: '.$e->getMessage());
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['best_comment_id' => $nextBestId]);
+        }
+
+        return back();
+    }
+
+    // Kirim notifikasi ke pengguna baru yang di-mention (@username) di isi utas
+    private function notifyMentionedUsers(Thread $thread, string $newHtml, string $oldHtml, User $actor): void
+    {
+        $newPlain = html_entity_decode(strip_tags($newHtml), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $oldPlain = html_entity_decode(strip_tags($oldHtml), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        $extract = static function (string $text): array {
+            if (! preg_match_all('/(?<!\w)@([a-zA-Z0-9_.-]{2,30})/', $text, $matches)) {
+                return [];
+            }
+
+            return array_values(array_unique(array_map('strtolower', $matches[1])));
+        };
+
+        $newUsernames = array_diff($extract($newPlain), $extract($oldPlain));
+        if (empty($newUsernames)) {
+            return;
+        }
+
+        $mentionedUsers = User::query()
+            ->whereNull('banned_at')
+            ->whereIn(DB::raw('LOWER(username)'), $newUsernames)
+            ->where('id', '!=', $actor->id)
+            ->limit(10)
+            ->get();
+
+        foreach ($mentionedUsers as $mentionedUser) {
+            $mentionedUser->notify(new UserMentionedNotification(
+                $thread->slug,
+                $thread->title,
+                $actor->name
+            ));
+        }
+    }
+
+    // Filter utas berdasarkan rentang waktu pembuatan
+    private function applyPeriodFilter($query, ?string $period): void
+    {
+        match ($period) {
+            'today' => $query->where('created_at', '>=', now()->startOfDay()),
+            'week' => $query->where('created_at', '>=', now()->startOfWeek()),
+            'month' => $query->where('created_at', '>=', now()->startOfMonth()),
+            'year' => $query->where('created_at', '>=', now()->startOfYear()),
+            default => null,
+        };
+    }
+
+    // Bersihkan HTML konten utas untuk mencegah XSS
     private function sanitizeHtml(string $html): string
     {
         $config = (new HtmlSanitizerConfig())

@@ -13,13 +13,39 @@ class UserProfileController extends Controller
 {
     private const TABS = ['posts', 'comments', 'likes', 'bookmarks'];
 
-    /** Profil milik pengguna yang sedang login. */
+    // Profil pengguna yang sedang login
     public function me(Request $request): Response
     {
         return $this->render($request, $request->user());
     }
 
-    /** Profil publik pengguna lain, diakses lewat username. */
+    // Pencarian pengguna aktif untuk autocomplete @username
+    public function apiSearch(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $lowerQ = mb_strtolower($q);
+
+        $users = User::query()
+            ->whereNull('banned_at')
+            ->when($q !== '', function ($query) use ($lowerQ) {
+                $like = '%'.$lowerQ.'%';
+                $query->where(function ($sub) use ($like) {
+                    $sub->whereRaw('LOWER(username) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(name) LIKE ?', [$like]);
+                });
+            })
+            ->select(['id', 'name', 'username', 'avatar'])
+            ->orderByRaw(
+                $q !== '' ? 'CASE WHEN LOWER(username) LIKE ? THEN 0 ELSE 1 END, name ASC' : 'name ASC',
+                $q !== '' ? [$lowerQ.'%'] : []
+            )
+            ->limit(8)
+            ->get();
+
+        return response()->json(['data' => $users]);
+    }
+
+    // Profil publik pengguna berdasarkan username
     public function show(Request $request, string $key): Response
     {
         $user = User::query()

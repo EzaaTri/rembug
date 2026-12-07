@@ -9,10 +9,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 
-interface OtpForm {
+type OtpForm = {
     email: string;
     code: string;
-}
+};
 
 export default function VerifyOtp({ email, status }: { email: string; status?: string }) {
     const { data, setData, post, processing, errors, reset } = useForm<OtpForm>({

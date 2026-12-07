@@ -12,15 +12,13 @@ use Illuminate\Support\Facades\Mail;
 
 class AccountDeleteController extends Controller
 {
-    /**
-     * Send OTP to user's email for account deletion verification.
-     */
+    // Kirim kode OTP ke email pengguna untuk konfirmasi hapus akun
     public function sendOtp(Request $request): RedirectResponse
     {
         $user = $request->user();
         $email = $user->email;
 
-        // Rate limit: max 3 requests per 15 minutes
+        // Batasi pengiriman OTP maksimal 3 kali per 15 menit
         $recentCount = OtpCode::where('email', $email)
             ->where('created_at', '>=', now()->subMinutes(15))
             ->count();
@@ -31,12 +29,12 @@ class AccountDeleteController extends Controller
             ]);
         }
 
-        // Mark old codes as used
+        // Tandai kode OTP lama sebagai sudah terpakai
         OtpCode::where('email', $email)
             ->where('used', false)
             ->update(['used' => true]);
 
-        $code = substr(str_shuffle('0123456789'), 0, 6);
+        $code = OtpCode::generateCode();
 
         OtpCode::create([
             'email' => $email,
@@ -51,9 +49,7 @@ class AccountDeleteController extends Controller
         return back();
     }
 
-    /**
-     * Verify OTP and delete the user's account.
-     */
+    // Verifikasi OTP lalu hapus akun secara permanen
     public function destroy(Request $request): RedirectResponse
     {
         $request->validate([

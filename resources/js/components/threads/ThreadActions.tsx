@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { usePage } from '@inertiajs/react';
 import { Heart, Heart as HeartFilled, Bookmark, Bookmark as BookmarkFilled, Flag } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ReportDialog } from './ReportDialog';
 
 type Props = {
@@ -21,6 +21,18 @@ export function ThreadActions({ threadSlug, threadTitle, isLiked: initialIsLiked
   const [likesCount, setLikesCount] = useState(initialLikesCount);
   const [isBookmarked, setIsBookmarked] = useState(initialIsBookmarked);
   const [isReportOpen, setIsReportOpen] = useState(false);
+
+  useEffect(() => {
+    setLikesCount(initialLikesCount);
+  }, [initialLikesCount]);
+
+  useEffect(() => {
+    setIsLiked(initialIsLiked);
+  }, [initialIsLiked]);
+
+  useEffect(() => {
+    setIsBookmarked(initialIsBookmarked);
+  }, [initialIsBookmarked]);
 
   const [liking, setLiking] = useState(false);
   const [bookmarking, setBookmarking] = useState(false);

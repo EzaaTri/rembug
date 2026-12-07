@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\CommentLikeUpdated;
 use App\Models\Comment;
-use App\Models\CommentLike;
 use App\Notifications\CommentLikeNotification;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class CommentLikeController extends Controller
 {
@@ -15,12 +17,15 @@ class CommentLikeController extends Controller
 
         if ($liked) {
             $comment->likes()->where('user_id', $request->user()->id)->delete();
-            return response()->json(['liked' => false, 'likes_count' => $comment->fresh()->likes()->count()]);
+            $likesCount = $comment->fresh()->likes()->count();
+            $this->broadcastLikes((string) $comment->thread_id, (string) $comment->id, $likesCount);
+
+            return response()->json(['liked' => false, 'likes_count' => $likesCount]);
         }
 
         $comment->likes()->create(['user_id' => $request->user()->id]);
 
-        // Notify comment owner
+        // Kirim notifikasi ke pemilik komentar
         $commentOwner = $comment->user;
         if ($commentOwner && $commentOwner->id !== $request->user()->id) {
             $commentOwner->notify(new CommentLikeNotification(
@@ -30,13 +35,27 @@ class CommentLikeController extends Controller
             ));
         }
 
-        return response()->json(['liked' => true, 'likes_count' => $comment->fresh()->likes()->count()]);
+        $likesCount = $comment->fresh()->likes()->count();
+        $this->broadcastLikes((string) $comment->thread_id, (string) $comment->id, $likesCount);
+
+        return response()->json(['liked' => true, 'likes_count' => $likesCount]);
     }
 
     public function destroy(Request $request, Comment $comment): \Illuminate\Http\JsonResponse
     {
         $comment->likes()->where('user_id', $request->user()->id)->delete();
+        $likesCount = $comment->fresh()->likes()->count();
+        $this->broadcastLikes((string) $comment->thread_id, (string) $comment->id, $likesCount);
 
-        return response()->json(['liked' => false, 'likes_count' => $comment->fresh()->likes()->count()]);
+        return response()->json(['liked' => false, 'likes_count' => $likesCount]);
+    }
+
+    private function broadcastLikes(string $threadId, string $commentId, int $likesCount): void
+    {
+        try {
+            broadcast(new CommentLikeUpdated($threadId, $commentId, $likesCount));
+        } catch (BroadcastException $e) {
+            Log::warning('Broadcast like komentar gagal: '.$e->getMessage());
+        }
     }
 }

@@ -13,12 +13,12 @@ interface ResetPasswordProps {
     email: string;
 }
 
-interface ResetPasswordForm {
+type ResetPasswordForm = {
     token: string;
     email: string;
     password: string;
     password_confirmation: string;
-}
+};
 
 export default function ResetPassword({ token, email }: ResetPasswordProps) {
     const { data, setData, post, processing, errors, reset } = useForm<ResetPasswordForm>({
@@ -28,9 +28,16 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
         password_confirmation: '',
     });
 
+    const passwordTooShort = data.password.length > 0 && data.password.length < 8;
+    const passwordsMismatch = data.password_confirmation.length > 0 && data.password !== data.password_confirmation;
+    const passwordsMatch =
+        data.password.length > 0 && data.password_confirmation.length > 0 && data.password === data.password_confirmation;
+    const canSubmit = !processing && data.email.trim().length > 0 && data.password.length >= 8 && passwordsMatch;
+
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        post(route('password.store'), {
+        if (!canSubmit) return;
+        post('/reset-password', {
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
@@ -69,6 +76,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                             onChange={(e) => setData('password', e.target.value)}
                             placeholder="Kata sandi baru"
                         />
+                        {passwordTooShort && <p className="text-destructive text-xs">Kata sandi minimal 8 karakter.</p>}
                         <InputError message={errors.password} />
                     </div>
 
@@ -80,14 +88,17 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                             name="password_confirmation"
                             autoComplete="new-password"
                             value={data.password_confirmation}
-                            className="mt-1 block w-full"
+                            aria-invalid={passwordsMismatch}
+                            className={`mt-1 block w-full ${passwordsMismatch ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                             onChange={(e) => setData('password_confirmation', e.target.value)}
                             placeholder="Ulangi kata sandi baru"
                         />
+                        {passwordsMismatch && <p className="text-destructive text-xs">Kata sandi tidak cocok.</p>}
+                        {passwordsMatch && <p className="text-xs text-emerald-600 dark:text-emerald-400">Kata sandi cocok.</p>}
                         <InputError message={errors.password_confirmation} className="mt-2" />
                     </div>
 
-                    <Button type="submit" className="mt-4 w-full" disabled={processing}>
+                    <Button type="submit" className="mt-4 w-full" disabled={!canSubmit}>
                         {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
                         Atur ulang kata sandi
                     </Button>

@@ -55,7 +55,7 @@ export default function Edit({ thread, tags }: Props) {
     tags: thread.tags.map((t) => t.name),
   });
 
-  // Initialize previews from existing images
+  // Siapkan pratinjau dari gambar yang sudah ada
   useEffect(() => {
     const existing = thread.images.map(img => ({
       id: `existing-${img.id}`,
@@ -65,7 +65,7 @@ export default function Edit({ thread, tags }: Props) {
     setImagePreviews(existing);
   }, [thread.images]);
 
-  // Auto-save to localStorage with debounce
+  // Simpan otomatis ke localStorage dengan debounce
   useEffect(() => {
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current);
@@ -94,7 +94,7 @@ export default function Edit({ thread, tags }: Props) {
 
   const submit: FormEventHandler = (e) => {
     e.preventDefault();
-    // Using post with _method PUT because of Laravel's FormData limitation with PUT/PATCH
+    // Gunakan POST dengan _method PUT karena keterbatasan FormData di Laravel
     post(`/threads/${thread.slug}`, {
       forceFormData: true,
       onSuccess: () => {

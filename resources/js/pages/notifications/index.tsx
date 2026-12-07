@@ -1,7 +1,10 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import WithSidebarLayout from '@/layouts/app/with-sidebar-layout';
 import { Button } from '@/components/ui/button';
-import { Bell, Check, CheckCheck } from 'lucide-react';
+import { Pagination } from '@/components/threads/Pagination';
+import { Bell, Check, CheckCheck, Trash2 } from 'lucide-react';
+import { useRealtimeNotifications } from '@/hooks/use-realtime-notifications';
 
 type NotificationItem = {
   id: string;
@@ -26,9 +29,40 @@ type Paginated<T> = {
 
 type Props = {
   notifications: Paginated<NotificationItem>;
+  filter?: 'all' | 'unread';
+  unreadCount?: number;
 };
 
-export default function NotificationsIndex({ notifications }: Props) {
+export default function NotificationsIndex({ notifications, filter = 'all', unreadCount = 0 }: Props) {
+  const { auth } = usePage().props as { auth?: { user?: { id: string } | null } };
+  const [items, setItems] = useState<NotificationItem[]>(notifications.data);
+
+  useEffect(() => {
+    setItems(notifications.data);
+  }, [notifications.data]);
+
+  useRealtimeNotifications(auth?.user?.id, (incoming) => {
+    if (notifications.current_page !== 1 || !incoming.id) return;
+
+    const newNotification: NotificationItem = {
+      id: incoming.id,
+      data: {
+        message: incoming.message,
+        thread_slug: incoming.thread_slug ?? undefined,
+        thread_title: incoming.thread_title,
+      },
+      read_at: null,
+      created_at: incoming.created_at ?? new Date().toISOString(),
+    };
+
+    setItems((prev) => {
+      if (prev.some((item) => item.id === newNotification.id)) {
+        return prev;
+      }
+      return [newNotification, ...prev];
+    });
+  });
+
   const markAsRead = (id: string) => {
     router.patch(`/notifications/${id}/read`, {}, { preserveScroll: true });
   };
@@ -37,12 +71,22 @@ export default function NotificationsIndex({ notifications }: Props) {
     router.delete('/notifications/mark-all-as-read', { preserveScroll: true });
   };
 
+  const deleteNotification = (id: string) => {
+    router.delete(`/notifications/${id}`, { preserveScroll: true });
+  };
+
+  const switchFilter = (nextFilter: 'all' | 'unread') => {
+    router.get('/notifications', nextFilter === 'unread' ? { filter: 'unread' } : {}, {
+      preserveScroll: true,
+    });
+  };
+
   return (
     <WithSidebarLayout>
       <Head title="Notifikasi" />
 
       <main className="mx-auto w-full max-w-3xl flex-1 py-5 sm:py-8">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Bell className="size-5" />
@@ -55,7 +99,7 @@ export default function NotificationsIndex({ notifications }: Props) {
             </div>
           </div>
 
-          {notifications.data.length > 0 && (
+          {unreadCount > 0 && (
             <Button
               variant="outline"
               size="sm"
@@ -68,16 +112,41 @@ export default function NotificationsIndex({ notifications }: Props) {
           )}
         </div>
 
+        <div className="mb-4 flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={filter === 'all' ? 'default' : 'outline'}
+            onClick={() => switchFilter('all')}
+          >
+            Semua
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={filter === 'unread' ? 'default' : 'outline'}
+            onClick={() => switchFilter('unread')}
+            className="gap-1.5"
+          >
+            Belum Dibaca
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-background/20 px-1.5 py-0.5 text-[11px] font-semibold">
+                {unreadCount}
+              </span>
+            )}
+          </Button>
+        </div>
+
         <div className="rounded-xl border border-border bg-card divide-y overflow-hidden shadow-sm">
-          {notifications.data.length === 0 ? (
+          {items.length === 0 ? (
             <div className="p-12 text-center">
               <Bell className="mx-auto size-12 text-muted-foreground/40 mb-3" />
               <p className="text-sm font-medium text-muted-foreground">
-                Belum ada notifikasi.
+                {filter === 'unread' ? 'Tidak ada notifikasi yang belum dibaca.' : 'Belum ada notifikasi.'}
               </p>
             </div>
           ) : (
-            notifications.data.map((notification) => {
+            items.map((notification) => {
               const isUnread = !notification.read_at;
               const threadSlug = notification.data.thread_slug;
 
@@ -105,28 +174,45 @@ export default function NotificationsIndex({ notifications }: Props) {
                       </p>
                     )}
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      {new Date(notification.created_at).toLocaleDateString('id-ID', {
+                      {new Date(notification.created_at).toLocaleString('id-ID', {
                         dateStyle: 'medium',
                         timeStyle: 'short',
                       })}
                     </span>
                   </div>
 
-                  {isUnread && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    {isUnread && (
+                      <button
+                        type="button"
+                        onClick={() => markAsRead(notification.id)}
+                        title="Tandai sudah dibaca"
+                        className="text-muted-foreground hover:text-foreground rounded-md p-1.5 hover:bg-muted"
+                      >
+                        <Check className="size-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => markAsRead(notification.id)}
-                      title="Tandai sudah dibaca"
-                      className="text-muted-foreground hover:text-foreground shrink-0 rounded-md p-1.5 hover:bg-muted"
+                      onClick={() => deleteNotification(notification.id)}
+                      title="Hapus notifikasi"
+                      className="text-muted-foreground hover:text-destructive rounded-md p-1.5 hover:bg-muted"
                     >
-                      <Check className="size-4" />
+                      <Trash2 className="size-4" />
                     </button>
-                  )}
+                  </div>
                 </div>
               );
             })
           )}
         </div>
+
+        <Pagination
+          currentPage={notifications.current_page}
+          lastPage={notifications.last_page}
+          prevPageUrl={notifications.prev_page_url}
+          nextPageUrl={notifications.next_page_url}
+        />
       </main>
     </WithSidebarLayout>
   );

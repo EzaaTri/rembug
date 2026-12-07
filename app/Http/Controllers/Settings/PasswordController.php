@@ -24,9 +24,7 @@ class PasswordController extends Controller
         ]);
     }
 
-    /**
-     * Verify current password before allowing password change.
-     */
+    // Verifikasi kata sandi lama sebelum membuka tahap ubah kata sandi
     public function verifyCurrent(Request $request): RedirectResponse
     {
         $request->validate([

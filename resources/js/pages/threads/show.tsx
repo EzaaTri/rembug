@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Check, Share2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import echo from '@/echo';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { profileUrl } from '@/lib/profile-url';
@@ -20,6 +21,7 @@ type Thread = {
   images?: { id: string; image_url: string; sort_order?: number }[];
   is_pinned: boolean;
   is_locked: boolean;
+  best_comment_id?: string | null;
   views_count: number;
   comments_count: number;
   votes_count: number;
@@ -52,8 +54,16 @@ type Thread = {
   }[];
 };
 
+type SeoMeta = {
+  title: string;
+  description: string;
+  image: string;
+  url: string;
+};
+
 type Props = {
   thread: Thread;
+  seo?: SeoMeta;
 };
 
 function formatDate(value: string): string {
@@ -84,10 +94,163 @@ function relativeTime(value: string): string {
   return formatDate(value);
 }
 
-export default function Show({ thread }: Props) {
-  const topLevelComments = thread.comments.filter((c) => !c.parent_id);
+type CommentItem = Thread['comments'][number];
+
+function hasComment(list: CommentItem[], id: string): boolean {
+  for (const item of list) {
+    if (item.id === id) return true;
+    if (item.replies?.length && hasComment(item.replies, id)) return true;
+  }
+  return false;
+}
+
+function insertComment(list: CommentItem[], incoming: CommentItem): CommentItem[] {
+  if (hasComment(list, incoming.id)) {
+    return list;
+  }
+
+  if (!incoming.parent_id) {
+    return [...list, incoming];
+  }
+
+  return list.map((item) => {
+    if (item.id === incoming.parent_id) {
+      return {
+        ...item,
+        replies: [...(item.replies ?? []), incoming],
+      };
+    }
+    if (item.replies?.length) {
+      return {
+        ...item,
+        replies: insertComment(item.replies, incoming),
+      };
+    }
+    return item;
+  });
+}
+
+function updateCommentBody(list: CommentItem[], commentId: string, body: string): CommentItem[] {
+  return list.map((item) => ({
+    ...item,
+    body: item.id === commentId ? body : item.body,
+    replies: item.replies?.length ? updateCommentBody(item.replies, commentId, body) : [],
+  }));
+}
+
+function removeComment(list: CommentItem[], commentId: string): CommentItem[] {
+  return list
+    .filter((item) => item.id !== commentId)
+    .map((item) => ({
+      ...item,
+      replies: item.replies?.length ? removeComment(item.replies, commentId) : [],
+    }));
+}
+
+function updateCommentLikes(list: CommentItem[], commentId: string, likesCount: number): CommentItem[] {
+  return list.map((item) => ({
+    ...item,
+    likes_count: item.id === commentId ? likesCount : item.likes_count,
+    replies: item.replies?.length ? updateCommentLikes(item.replies, commentId, likesCount) : [],
+  }));
+}
+
+export default function Show({ thread, seo }: Props) {
+  const { auth, csrf_token } = usePage<{
+    auth?: { user?: { id: string; role?: string } | null };
+    csrf_token?: string;
+  }>().props;
+  const [comments, setComments] = useState<CommentItem[]>(thread.comments);
+  const [commentsCount, setCommentsCount] = useState<number>(thread.comments_count);
+  const [likesCount, setLikesCount] = useState<number>(thread.likes_count ?? 0);
+  const [bestCommentId, setBestCommentId] = useState<string | null>(thread.best_comment_id ?? null);
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
+
+  const canMarkBestAnswer = Boolean(
+    auth?.user &&
+      (auth.user.id === thread.user.id || auth.user.role === 'admin' || auth.user.role === 'superadmin'),
+  );
+
+  useEffect(() => {
+    setComments(thread.comments);
+    setCommentsCount(thread.comments_count);
+    setLikesCount(thread.likes_count ?? 0);
+    setBestCommentId(thread.best_comment_id ?? null);
+  }, [thread.comments, thread.comments_count, thread.likes_count, thread.best_comment_id]);
+
+  useEffect(() => {
+    const channelName = `thread.${thread.id}`;
+    const channel = echo.channel(channelName);
+
+    channel
+      .listen('.comment.created', (payload: { comment: CommentItem; comments_count: number }) => {
+        if (!payload?.comment?.id) return;
+        setComments((prev) => insertComment(prev, { ...payload.comment, replies: payload.comment.replies ?? [] }));
+        if (typeof payload.comments_count === 'number') {
+          setCommentsCount(payload.comments_count);
+        }
+      })
+      .listen('.comment.updated', (payload: { comment_id: string; body: string }) => {
+        if (!payload?.comment_id) return;
+        setComments((prev) => updateCommentBody(prev, payload.comment_id, payload.body));
+      })
+      .listen('.comment.deleted', (payload: { comment_id: string; comments_count: number }) => {
+        if (!payload?.comment_id) return;
+        setComments((prev) => removeComment(prev, payload.comment_id));
+        if (typeof payload.comments_count === 'number') {
+          setCommentsCount(payload.comments_count);
+        }
+      })
+      .listen('.comment.like.updated', (payload: { comment_id: string; likes_count: number }) => {
+        if (!payload?.comment_id || typeof payload.likes_count !== 'number') return;
+        setComments((prev) => updateCommentLikes(prev, payload.comment_id, payload.likes_count));
+      })
+      .listen('.thread.like.updated', (payload: { likes_count: number }) => {
+        if (typeof payload?.likes_count === 'number') {
+          setLikesCount(payload.likes_count);
+        }
+      })
+      .listen('.best-answer.updated', (payload: { best_comment_id: string | null }) => {
+        setBestCommentId(payload?.best_comment_id ?? null);
+      });
+
+    return () => {
+      echo.leaveChannel(channelName);
+    };
+  }, [thread.id]);
+
+  const handleToggleBestAnswer = async (commentId: string) => {
+    if (!csrf_token) return;
+    try {
+      const res = await fetch(`/threads/${thread.slug}/best-answer/${commentId}`, {
+        method: 'PATCH',
+        headers: {
+          'X-CSRF-TOKEN': csrf_token,
+          Accept: 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setBestCommentId(data.best_comment_id ?? null);
+      toast({
+        title: data.best_comment_id ? 'Solusi ditandai' : 'Tanda solusi dihapus',
+        description: data.best_comment_id
+          ? 'Komentar ini ditandai sebagai solusi untuk utas Anda.'
+          : 'Tanda solusi telah dibatalkan.',
+        variant: 'success',
+      });
+    } catch {
+      toast({
+        title: 'Gagal',
+        description: 'Tidak dapat memperbarui tanda solusi.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const topLevelComments = comments.filter((c) => !c.parent_id);
 
   const handleCopyLink = async () => {
     try {
@@ -110,7 +273,18 @@ export default function Show({ thread }: Props) {
 
   return (
     <WithSidebarLayout>
-      <Head title={thread.title} />
+      <Head title={thread.title}>
+        {seo ? <meta head-key="description" name="description" content={seo.description} /> : null}
+        {seo ? <meta head-key="og:type" property="og:type" content="article" /> : null}
+        {seo ? <meta head-key="og:title" property="og:title" content={seo.title} /> : null}
+        {seo ? <meta head-key="og:description" property="og:description" content={seo.description} /> : null}
+        {seo ? <meta head-key="og:image" property="og:image" content={seo.image} /> : null}
+        {seo ? <meta head-key="og:url" property="og:url" content={seo.url} /> : null}
+        {seo ? <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" /> : null}
+        {seo ? <meta head-key="twitter:title" name="twitter:title" content={seo.title} /> : null}
+        {seo ? <meta head-key="twitter:description" name="twitter:description" content={seo.description} /> : null}
+        {seo ? <meta head-key="twitter:image" name="twitter:image" content={seo.image} /> : null}
+      </Head>
 
       <main className="mx-auto w-full max-w-7xl flex-1 py-5 sm:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
@@ -129,7 +303,7 @@ export default function Show({ thread }: Props) {
                 threadSlug={thread.slug}
                 threadTitle={thread.title}
                 isLiked={thread.is_liked ?? false}
-                likesCount={thread.likes_count ?? 0}
+                likesCount={likesCount}
                 isBookmarked={thread.is_bookmarked ?? false}
               />
               <Button variant="outline" size="sm" onClick={handleCopyLink} className="ml-auto">
@@ -140,7 +314,7 @@ export default function Show({ thread }: Props) {
 
             <section className="mb-10">
               <h2 className="mb-6 text-xl font-semibold">
-                {thread.comments_count} komentar
+                {commentsCount} komentar
               </h2>
 
               <div className="mb-8">
@@ -171,6 +345,9 @@ export default function Show({ thread }: Props) {
                   <CommentTree
                     comments={topLevelComments}
                     threadSlug={thread.slug}
+                    bestCommentId={bestCommentId}
+                    canMarkBestAnswer={canMarkBestAnswer}
+                    onToggleBestAnswer={handleToggleBestAnswer}
                     formatDate={formatDate}
                     relativeTime={relativeTime}
                   />

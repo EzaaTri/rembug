@@ -1,6 +1,7 @@
 import { Bell, X } from 'lucide-react';
 import { router, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRealtimeNotifications } from '@/hooks/use-realtime-notifications';
 
 type Notification = {
   id: string;
@@ -11,13 +12,31 @@ type Notification = {
   read: boolean;
 };
 
+type PageProps = {
+  csrf_token?: string;
+  unreadNotificationsCount?: number;
+  auth?: {
+    user?: {
+      id: string;
+    } | null;
+  };
+};
+
 export function NotificationDropdown() {
-  const { csrf_token } = usePage().props as { csrf_token?: string };
+  const { csrf_token, unreadNotificationsCount = 0, auth } = usePage().props as PageProps;
+  const userId = auth?.user?.id;
+
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(unreadNotificationsCount);
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    setUnreadCount(unreadNotificationsCount);
+  }, [unreadNotificationsCount]);
 
   const fetchUnread = useCallback(async () => {
     setLoading(true);
@@ -29,8 +48,10 @@ export function NotificationDropdown() {
         },
       });
       if (!res.ok) throw new Error('Gagal memuat notifikasi');
-      const data = await res.json();
+      const data: Notification[] = await res.json();
+      data.forEach((n) => seenIdsRef.current.add(n.id));
       setNotifications(data);
+      setUnreadCount((prev) => (data.length < 10 ? data.length : Math.max(prev, data.length)));
     } catch (e) {
       console.error('Notifikasi error', e);
     } finally {
@@ -38,16 +59,41 @@ export function NotificationDropdown() {
     }
   }, []);
 
+  useRealtimeNotifications(userId, (incoming) => {
+    if (!incoming.id || seenIdsRef.current.has(incoming.id)) {
+      return;
+    }
+    seenIdsRef.current.add(incoming.id);
+
+    const newItem: Notification = {
+      id: incoming.id,
+      message: incoming.message ?? 'Anda memiliki notifikasi baru.',
+      thread_slug: incoming.thread_slug ?? null,
+      thread_title: incoming.thread_title ?? '',
+      created_at: incoming.created_at ?? new Date().toISOString(),
+      read: false,
+    };
+
+    setNotifications((prev) => [newItem, ...prev.filter((n) => n.id !== newItem.id)].slice(0, 10));
+    setUnreadCount((prev) => prev + 1);
+  });
+
   useEffect(() => {
     if (open) {
       fetchUnread();
     }
   }, [open, fetchUnread]);
 
-  // Close when clicking outside
+  // Tutup dropdown saat klik di luar area
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (open && dropdownRef.current && !dropdownRef.current.contains(e.target as Node) && buttonRef.current && !buttonRef.current.contains(e.target as Node)) {
+      if (
+        open &&
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node) &&
+        buttonRef.current &&
+        !buttonRef.current.contains(e.target as Node)
+      ) {
         setOpen(false);
       }
     };
@@ -64,7 +110,8 @@ export function NotificationDropdown() {
         'X-CSRF-TOKEN': csrf_token || '',
       },
     });
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    setUnreadCount((prev) => Math.max(0, prev - 1));
   };
 
   const markAllAsRead = async () => {
@@ -76,10 +123,9 @@ export function NotificationDropdown() {
         'X-CSRF-TOKEN': csrf_token || '',
       },
     });
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setNotifications([]);
+    setUnreadCount(0);
   };
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
 
   const formatTime = (dateStr: string) => {
     const date = new Date(dateStr);
@@ -104,16 +150,16 @@ export function NotificationDropdown() {
           e.stopPropagation();
           setOpen((prev) => !prev);
         }}
-        className="flex items-center gap-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+        className="relative flex items-center gap-2 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
         aria-label="Notifikasi"
         aria-haspopup="true"
         aria-expanded={open}
       >
         <Bell className="size-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex size-2.5 items-center justify-center rounded-full bg-red-500 p-0.5 text-white text-[10px]">
+          <span className="absolute -top-0.5 -right-0.5 flex min-w-4 h-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white">
             <span className="sr-only">{unreadCount} baru</span>
-            <span className="size-2 fill-current" />
+            <span aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>
           </span>
         )}
       </button>

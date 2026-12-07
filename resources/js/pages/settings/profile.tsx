@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useToast } from '@/components/ui/toast';
 import { useInitials } from '@/hooks/use-initials';
 
 const BIO_MAX = 160;
@@ -29,6 +30,7 @@ type ProfileForm = {
 
 export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mustVerifyEmail: boolean; status?: string; pendingEmail?: string | null }) {
     const { auth } = usePage<SharedData>().props;
+    const { toast } = useToast();
     const getInitials = useInitials();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const bannerInputRef = useRef<HTMLInputElement>(null);
@@ -40,7 +42,7 @@ export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mus
     const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
-    const { data, setData, post, errors, processing } = useForm<ProfileForm>({
+    const { data, setData, post, transform, errors, processing } = useForm<ProfileForm>({
         _method: 'patch',
         name: auth.user.name,
         username: auth.user.username ?? '',
@@ -54,10 +56,20 @@ export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mus
     useEffect(() => {
         return () => {
             if (avatarPreview?.startsWith('blob:')) URL.revokeObjectURL(avatarPreview);
+        };
+    }, [avatarPreview]);
+
+    useEffect(() => {
+        return () => {
             if (bannerPreview?.startsWith('blob:')) URL.revokeObjectURL(bannerPreview);
+        };
+    }, [bannerPreview]);
+
+    useEffect(() => {
+        return () => {
             if (cropSrc?.startsWith('blob:')) URL.revokeObjectURL(cropSrc);
         };
-    }, [avatarPreview, bannerPreview, cropSrc]);
+    }, [cropSrc]);
 
     const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -88,12 +100,45 @@ export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mus
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
 
-        post(route('profile.update'), {
-            forceFormData: data.avatar instanceof File || data.banner instanceof File,
+        transform((current) => {
+            const payload: Record<string, unknown> = {
+                _method: 'patch',
+                name: current.name,
+                username: current.username,
+                bio: current.bio,
+                remove_banner: current.remove_banner ? '1' : '0',
+            };
+
+            if (current.avatar instanceof File) {
+                payload.avatar = current.avatar;
+            }
+            if (current.banner instanceof File) {
+                payload.banner = current.banner;
+            }
+
+            return payload as unknown as ProfileForm;
+        });
+
+        post('/settings/profile', {
+            forceFormData: true,
+            preserveScroll: true,
             onSuccess: () => {
                 setData((current) => ({ ...current, avatar: null, banner: null, remove_banner: false }));
                 if (fileInputRef.current) fileInputRef.current.value = '';
                 if (bannerInputRef.current) bannerInputRef.current.value = '';
+                toast({
+                    title: 'Profil diperbarui',
+                    description: 'Perubahan profil Anda berhasil disimpan.',
+                    variant: 'success',
+                });
+            },
+            onError: (formErrors) => {
+                const firstError = Object.values(formErrors)[0];
+                toast({
+                    title: 'Gagal menyimpan profil',
+                    description: typeof firstError === 'string' ? firstError : 'Periksa kembali data yang Anda masukkan.',
+                    variant: 'destructive',
+                });
             },
         });
     };
@@ -156,7 +201,7 @@ export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mus
                             <input
                                 ref={bannerInputRef}
                                 type="file"
-                                accept="image/jpeg,image/png,image/webp"
+                                accept="image/*"
                                 className="hidden"
                                 onChange={handleBannerChange}
                             />
@@ -187,13 +232,13 @@ export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mus
                                     <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
                                         Ganti foto
                                     </Button>
-                                    <p className="text-muted-foreground text-[11px]">Foto maks. 2MB · Banner maks. 4MB</p>
+                                    <p className="text-muted-foreground text-[11px]">Foto maks. 5MB · Banner maks. 8MB</p>
                                 </div>
 
                                 <input
                                     ref={fileInputRef}
                                     type="file"
-                                    accept="image/jpeg,image/png,image/webp"
+                                    accept="image/*"
                                     className="hidden"
                                     onChange={handleAvatarChange}
                                 />

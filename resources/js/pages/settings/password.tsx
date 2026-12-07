@@ -28,10 +28,17 @@ export default function Password() {
         password_confirmation: '',
     });
 
+    const passwordTooShort = data.password.length > 0 && data.password.length < 8;
+    const passwordsMismatch = data.password_confirmation.length > 0 && data.password !== data.password_confirmation;
+    const passwordsMatch =
+        data.password.length > 0 && data.password_confirmation.length > 0 && data.password === data.password_confirmation;
+    const canSubmit = !processing && data.current_password.length > 0 && data.password.length >= 8 && passwordsMatch;
+
     const updatePassword: FormEventHandler = (e) => {
         e.preventDefault();
+        if (!canSubmit) return;
 
-        put(route('password.update'), {
+        put('/settings/password', {
             preserveScroll: true,
             onSuccess: () => reset(),
             onError: (errors) => {
@@ -88,6 +95,7 @@ export default function Password() {
                                 placeholder="New password"
                             />
 
+                            {passwordTooShort && <p className="text-destructive text-xs">Kata sandi minimal 8 karakter.</p>}
                             <InputError message={errors.password} />
                         </div>
 
@@ -99,16 +107,19 @@ export default function Password() {
                                 value={data.password_confirmation}
                                 onChange={(e) => setData('password_confirmation', e.target.value)}
                                 type="password"
-                                className="mt-1 block w-full"
+                                aria-invalid={passwordsMismatch}
+                                className={`mt-1 block w-full ${passwordsMismatch ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                                 autoComplete="new-password"
                                 placeholder="Confirm password"
                             />
 
+                            {passwordsMismatch && <p className="text-destructive text-xs">Kata sandi tidak cocok.</p>}
+                            {passwordsMatch && <p className="text-xs text-emerald-600 dark:text-emerald-400">Kata sandi cocok.</p>}
                             <InputError message={errors.password_confirmation} />
                         </div>
 
                         <div className="flex items-center gap-4">
-                            <Button disabled={processing}>Save password</Button>
+                            <Button disabled={!canSubmit}>Save password</Button>
 
                             <Transition
                                 show={recentlySuccessful}

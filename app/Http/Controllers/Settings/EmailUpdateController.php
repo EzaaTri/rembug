@@ -12,9 +12,7 @@ use Illuminate\Validation\Rule;
 
 class EmailUpdateController extends Controller
 {
-    /**
-     * Send OTP to new email for verification.
-     */
+    // Kirim kode OTP ke alamat email baru
     public function sendOtp(Request $request): RedirectResponse
     {
         $request->validate([
@@ -23,7 +21,7 @@ class EmailUpdateController extends Controller
 
         $newEmail = $request->new_email;
 
-        // Rate limit: max 3 requests per 15 minutes
+        // Batasi pengiriman OTP maksimal 3 kali per 15 menit
         $recentCount = OtpCode::where('email', $newEmail)
             ->where('created_at', '>=', now()->subMinutes(15))
             ->count();
@@ -34,12 +32,12 @@ class EmailUpdateController extends Controller
             ]);
         }
 
-        // Mark old codes as used
+        // Tandai kode OTP lama sebagai sudah terpakai
         OtpCode::where('email', $newEmail)
             ->where('used', false)
             ->update(['used' => true]);
 
-        $code = substr(str_shuffle('0123456789'), 0, 6);
+        $code = OtpCode::generateCode();
 
         OtpCode::create([
             'email' => $newEmail,
@@ -54,9 +52,7 @@ class EmailUpdateController extends Controller
         return back()->with('status', 'Kode OTP telah dikirim ke email baru Anda. Periksa inbox.');
     }
 
-    /**
-     * Verify OTP and update email.
-     */
+    // Verifikasi OTP lalu simpan email baru pengguna
     public function verifyOtp(Request $request): RedirectResponse
     {
         $request->validate([

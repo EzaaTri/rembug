@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, MoreVertical, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, Flag, MoreVertical, ThumbsDown, ThumbsUp } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,12 +8,15 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { profileUrl } from '@/lib/profile-url';
 import { useInitials } from '@/hooks/use-initials';
 import { Link, usePage, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CommentForm } from './CommentForm';
 
 type User = {
@@ -38,9 +41,59 @@ type Props = {
   comments: Comment[];
   depth?: number;
   threadSlug: string;
+  bestCommentId?: string | null;
+  canMarkBestAnswer?: boolean;
+  onToggleBestAnswer?: (commentId: string) => void;
   formatDate: (value: string) => string;
   relativeTime: (value: string) => string;
 };
+
+const REPORT_PRESET_REASONS = [
+  'Spam atau promosi',
+  'Bahasa kasar / pelecehan',
+  'Informasi menyesatkan',
+  'Di luar topik',
+];
+
+function findCommentById(list: Comment[], id: string): Comment | null {
+  for (const item of list) {
+    if (item.id === id) return item;
+    if (item.replies?.length) {
+      const found = findCommentById(item.replies, id);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function mapCommentsRecursive(list: Comment[], mapper: (c: Comment) => Comment): Comment[] {
+  return list.map((c) => {
+    const mapped = mapper(c);
+    if (mapped.replies?.length) {
+      return { ...mapped, replies: mapCommentsRecursive(mapped.replies, mapper) };
+    }
+    return mapped;
+  });
+}
+
+function renderCommentBody(body: string) {
+  const parts = body.split(/(@[a-zA-Z0-9_.-]{2,30})/g);
+  return parts.map((part, idx) => {
+    if (/^@[a-zA-Z0-9_.-]{2,30}$/.test(part)) {
+      const username = part.slice(1);
+      return (
+        <Link
+          key={idx}
+          href={`/u/${username}`}
+          className="text-primary font-medium hover:underline underline-offset-2"
+        >
+          {part}
+        </Link>
+      );
+    }
+    return part;
+  });
+}
 
 const AVATAR_TONES = [
   'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300',
@@ -55,14 +108,23 @@ export function CommentTree({
   comments: initialComments,
   depth = 0,
   threadSlug,
+  bestCommentId = null,
+  canMarkBestAnswer = false,
+  onToggleBestAnswer,
   formatDate,
   relativeTime,
 }: Props) {
   const [comments, setComments] = useState(initialComments);
+
+  useEffect(() => {
+    setComments(initialComments);
+  }, [initialComments]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reporting, setReporting] = useState(false);
   const [targetCommentId, setTargetCommentId] = useState<string | null>(null);
   const { auth, csrf_token } = usePage<{ auth: { user: { id: string; name: string } | null }, csrf_token: string }>().props;
   const getInitials = useInitials();
@@ -146,20 +208,24 @@ export function CommentTree({
 
   const handleReport = async (commentId: string) => {
     setTargetCommentId(commentId);
+    setReportReason('');
     setReportDialogOpen(true);
   };
 
   const confirmReport = async () => {
     if (!auth?.user || !csrf_token || !targetCommentId) return;
-    
+
+    setReporting(true);
     try {
       const res = await fetch(`/comments/${targetCommentId}/report`, {
         method: 'POST',
         headers: {
           'X-CSRF-TOKEN': csrf_token,
           Accept: 'application/json',
+          'Content-Type': 'application/json',
           'X-Requested-With': 'XMLHttpRequest',
         },
+        body: JSON.stringify({ reason: reportReason.trim() || null }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       toast({
@@ -167,6 +233,8 @@ export function CommentTree({
         description: 'Komentar telah dilaporkan.',
         variant: 'success',
       });
+      setReportDialogOpen(false);
+      setReportReason('');
     } catch (e) {
       console.error('Report error', e);
       toast({
@@ -174,36 +242,33 @@ export function CommentTree({
         description: 'Tidak dapat melaporkan komentar.',
         variant: 'destructive',
       });
+    } finally {
+      setReporting(false);
     }
-    setReportDialogOpen(false);
   };
 
   const toggleLike = async (commentId: string) => {
     if (!auth?.user || !csrf_token) return;
 
-    const updateComment = (comments: Comment[]): Comment[] => {
-      return comments.map(c => {
-        if (c.id === commentId) {
-          return {
-            ...c,
-            is_liked: !c.is_liked,
-            likes_count: c.is_liked ? c.likes_count - 1 : c.likes_count + 1,
-          };
-        }
-        if (c.replies.length > 0) {
-          return { ...c, replies: updateComment(c.replies) };
-        }
-        return c;
-      });
-    };
+    const target = findCommentById(comments, commentId);
+    if (!target) return;
 
-    // Optimistic update
-    setComments(prev => updateComment(prev));
+    const wasLiked = target.is_liked;
 
-    const comment = comments.find(c => c.id === commentId);
-    if (!comment) return;
+    // Update optimistik agar respon UI instan (mendukung balasan bersarang)
+    setComments((prev) =>
+      mapCommentsRecursive(prev, (c) =>
+        c.id === commentId
+          ? {
+              ...c,
+              is_liked: !c.is_liked,
+              likes_count: c.is_liked ? Math.max(0, c.likes_count - 1) : c.likes_count + 1,
+            }
+          : c,
+      ),
+    );
 
-    const method = comment.is_liked ? 'DELETE' : 'POST';
+    const method = wasLiked ? 'DELETE' : 'POST';
     try {
       const res = await fetch(`/comments/${commentId}/like`, {
         method,
@@ -216,17 +281,25 @@ export function CommentTree({
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
 
-      // Update with server response
-      setComments(prev => prev.map(c => {
-        if (c.id === commentId) {
-          return { ...c, is_liked: data.liked, likes_count: data.likes_count };
-        }
-        return c;
-      }));
+      setComments((prev) =>
+        mapCommentsRecursive(prev, (c) =>
+          c.id === commentId ? { ...c, is_liked: data.liked, likes_count: data.likes_count } : c,
+        ),
+      );
     } catch (e) {
       console.error('Like comment error', e);
-      // Revert on error
-      setComments(prev => updateComment(prev));
+      // Kembalikan state jika request gagal
+      setComments((prev) =>
+        mapCommentsRecursive(prev, (c) =>
+          c.id === commentId
+            ? {
+                ...c,
+                is_liked: wasLiked,
+                likes_count: target.likes_count,
+              }
+            : c,
+        ),
+      );
     }
   };
 
@@ -245,6 +318,7 @@ export function CommentTree({
     <div className="space-y-4">
       {comments.map((comment) => {
         const isExpanded = expanded.has(comment.id);
+        const isBestAnswer = Boolean(bestCommentId && comment.id === bestCommentId);
         const avatarTone = AVATAR_TONES[toneIndex(comment.user.id)];
         const initials = getInitials(comment.user.name);
 
@@ -254,6 +328,7 @@ export function CommentTree({
               className={cn(
                 'flex gap-2.5 sm:gap-3 pb-4',
                 depth > 0 && 'border-l border-border pl-3 sm:pl-4',
+                isBestAnswer && 'rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3 sm:p-4',
               )}
             >
               {depth > 0 && (
@@ -264,7 +339,7 @@ export function CommentTree({
                 <div className="pt-1">
                   {comment.user.avatar ? (
                     <Avatar className="size-8">
-                      <AvatarImage src={comment.user.avatar} alt="" />
+                      <AvatarImage src={comment.user.avatar} alt={comment.user.name} className="object-cover" />
                       <AvatarFallback className="text-xs">
                         {initials}
                       </AvatarFallback>
@@ -296,6 +371,12 @@ export function CommentTree({
                     >
                       {relativeTime(comment.created_at)}
                     </time>
+                    {isBestAnswer && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <CheckCircle2 className="size-3" />
+                        Solusi
+                      </span>
+                    )}
                   </div>
 
                   {editingCommentId === comment.id ? (
@@ -318,7 +399,7 @@ export function CommentTree({
                     </div>
                   ) : (
                     <div className="text-foreground/90 break-words whitespace-pre-wrap text-sm">
-                      {comment.body}
+                      {renderCommentBody(comment.body)}
                     </div>
                   )}
 
@@ -346,6 +427,22 @@ export function CommentTree({
                         className="text-muted-foreground hover:text-foreground text-xs transition-colors"
                       >
                         {replyingTo === comment.id ? 'Batal' : 'Balas'}
+                      </button>
+                    )}
+
+                    {canMarkBestAnswer && onToggleBestAnswer && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleBestAnswer(comment.id)}
+                        className={cn(
+                          'inline-flex items-center gap-1 text-xs transition-colors',
+                          isBestAnswer
+                            ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                            : 'text-muted-foreground hover:text-emerald-600 dark:hover:text-emerald-400',
+                        )}
+                      >
+                        <CheckCircle2 className="size-3.5" />
+                        <span>{isBestAnswer ? 'Batalkan Solusi' : 'Tandai Solusi'}</span>
                       </button>
                     )}
 
@@ -420,6 +517,9 @@ export function CommentTree({
                     comments={comment.replies}
                     depth={depth + 1}
                     threadSlug={threadSlug}
+                    bestCommentId={bestCommentId}
+                    canMarkBestAnswer={canMarkBestAnswer}
+                    onToggleBestAnswer={onToggleBestAnswer}
                     formatDate={formatDate}
                     relativeTime={relativeTime}
                   />
@@ -439,14 +539,57 @@ export function CommentTree({
         onConfirm={confirmDelete}
       />
       
-      <ConfirmDialog
-        open={reportDialogOpen}
-        onOpenChange={setReportDialogOpen}
-        title="Laporkan Komentar"
-        description="Apakah Anda yakin ingin melaporkan komentar ini?"
-        confirmText="Laporkan"
-        onConfirm={confirmReport}
-      />
+      <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] rounded-2xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Flag className="size-5" />
+              Laporkan Komentar
+            </DialogTitle>
+            <DialogDescription>
+              Pilih atau tuliskan alasan mengapa komentar ini perlu ditinjau moderator.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-1.5">
+              {REPORT_PRESET_REASONS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setReportReason(preset)}
+                  className={cn(
+                    'rounded-full border px-2.5 py-1 text-xs transition-colors',
+                    reportReason === preset
+                      ? 'border-primary bg-primary/10 text-primary font-medium'
+                      : 'border-border text-muted-foreground hover:bg-muted',
+                  )}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="comment-report-reason">Alasan laporan</Label>
+              <Input
+                id="comment-report-reason"
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                placeholder="Jelaskan alasan Anda (opsional)"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" onClick={() => setReportDialogOpen(false)}>
+              Batal
+            </Button>
+            <Button type="button" variant="destructive" disabled={reporting} onClick={confirmReport}>
+              {reporting ? 'Mengirim...' : 'Laporkan'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

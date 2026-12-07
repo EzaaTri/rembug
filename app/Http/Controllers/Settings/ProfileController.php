@@ -40,7 +40,7 @@ class ProfileController extends Controller
             }
 
             $path = $request->file('avatar')->store('avatars', 'public');
-            $validated['avatar'] = Storage::url($path);
+            $validated['avatar'] = '/storage/'.ltrim($path, '/');
         } else {
             unset($validated['avatar']);
         }
@@ -51,7 +51,7 @@ class ProfileController extends Controller
             }
 
             $path = $request->file('banner')->store('banners', 'public');
-            $validated['banner'] = Storage::url($path);
+            $validated['banner'] = '/storage/'.ltrim($path, '/');
         } elseif ($request->boolean('remove_banner')) {
             if ($user->banner && str_starts_with($user->banner, '/storage/')) {
                 Storage::disk('public')->delete(substr($user->banner, strlen('/storage/')));

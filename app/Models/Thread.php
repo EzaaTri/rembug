@@ -19,7 +19,7 @@ class Thread extends Model
 
     protected $fillable = [
         'user_id', 'title', 'slug', 'body', 'image_url',
-        'is_pinned', 'is_locked', 'last_activity_at',
+        'is_pinned', 'is_locked', 'best_comment_id', 'last_activity_at',
     ];
 
     protected function casts(): array
@@ -44,6 +44,11 @@ class Thread extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
+    }
+
+    public function bestComment(): BelongsTo
+    {
+        return $this->belongsTo(Comment::class, 'best_comment_id');
     }
 
     public function tags(): BelongsToMany

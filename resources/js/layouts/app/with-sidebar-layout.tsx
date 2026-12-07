@@ -3,13 +3,11 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
   Bell,
   Bookmark,
-  Flame,
+  Hash,
   Home,
   LogOut,
   Menu,
-  MessageSquare,
   Moon,
-  Pin,
   Plus,
   Shield,
   Sun,
@@ -25,6 +23,13 @@ interface WithSidebarLayoutProps {
   children: React.ReactNode;
 }
 
+type SidebarTag = {
+  id: string;
+  name: string;
+  slug: string;
+  threads_count?: number;
+};
+
 type SharedProps = {
   auth: {
     user: {
@@ -34,12 +39,13 @@ type SharedProps = {
       role?: 'user' | 'admin' | 'superadmin';
     } | null;
   };
+  sidebarTags?: SidebarTag[];
   adminPendingReportsCount?: number;
 };
 
 export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) {
   const { url, props } = usePage<SharedProps>();
-  const { auth, adminPendingReportsCount = 0 } = props;
+  const { auth, sidebarTags = [], adminPendingReportsCount = 0 } = props;
   const { appearance, updateAppearance } = useAppearance();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -53,10 +59,9 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
   const userName = auth?.user?.name ?? '';
   const userHandle = auth?.user?.username ?? '';
 
-  const isHome = url === '/' || (url.startsWith('/?') && !url.includes('sort=popular') && !url.includes('sort=most_commented') && !url.includes('sort=pinned'));
-  const isPopular = url.includes('sort=popular');
-  const isMostCommented = url.includes('sort=most_commented');
-  const isPinned = url.includes('sort=pinned');
+  const queryString = url.includes('?') ? url.split('?')[1] : '';
+  const activeTagSlug = new URLSearchParams(queryString).get('tag');
+  const isHome = (url === '/' || url.startsWith('/?')) && !activeTagSlug;
   const isBookmarks = url.startsWith('/bookmarks');
   const isNotifications = url.startsWith('/notifications');
   const isProfile = url.startsWith('/profile');
@@ -94,26 +99,7 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
       : []),
   ];
 
-  const exploreItems = [
-    {
-      label: 'Populer',
-      href: '/?sort=popular',
-      icon: Flame,
-      active: isPopular,
-    },
-    {
-      label: 'Teramai',
-      href: '/?sort=most_commented',
-      icon: MessageSquare,
-      active: isMostCommented,
-    },
-    {
-      label: 'Disematkan',
-      href: '/?sort=pinned',
-      icon: Pin,
-      active: isPinned,
-    },
-  ];
+  const topTags = sidebarTags;
 
   const SidebarNav = ({ onNavigate }: { onNavigate?: () => void }) => (
     <div className="flex h-full flex-col">
@@ -159,29 +145,38 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
           })}
         </div>
 
-        <div className="space-y-0.5">
-          <p className="text-muted-foreground/70 px-3 pb-1 text-[11px] font-medium tracking-wider uppercase">
-            Jelajahi
-          </p>
-          {exploreItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                  item.active
-                    ? 'bg-muted text-foreground'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                }`}
-              >
-                <Icon className="size-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
+        {topTags.length > 0 && (
+          <div className="space-y-0.5">
+            <p className="text-muted-foreground/70 px-3 pb-1 text-[11px] font-medium tracking-wider uppercase">
+              Topik Populer
+            </p>
+            {topTags.map((tag) => {
+              const isActive = activeTagSlug === tag.slug;
+              return (
+                <Link
+                  key={tag.id}
+                  href={isActive ? '/' : `/?tag=${encodeURIComponent(tag.slug)}`}
+                  onClick={onNavigate}
+                  className={`flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-muted text-foreground'
+                      : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Hash className="size-3.5 shrink-0 opacity-70" />
+                    <span className="truncate">{tag.name}</span>
+                  </span>
+                  {typeof tag.threads_count === 'number' && tag.threads_count > 0 && (
+                    <span className="text-muted-foreground/80 shrink-0 text-[11px] tabular-nums">
+                      {tag.threads_count}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        )}
 
         {isStaff && (
           <div className="space-y-0.5">
@@ -305,7 +300,7 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
                 >
                   <Avatar className="size-8">
                     {userAvatar ? (
-                      <AvatarImage src={userAvatar} alt={userName} />
+                      <AvatarImage src={userAvatar} alt={userName} className="object-cover" />
                     ) : (
                       <AvatarFallback>{userName.charAt(0)}</AvatarFallback>
                     )}

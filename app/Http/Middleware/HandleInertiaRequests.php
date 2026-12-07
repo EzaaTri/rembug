@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\CommentReport;
+use App\Models\Tag;
 use App\Models\ThreadReport;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
@@ -51,6 +52,14 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'unreadNotificationsCount' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
+            'sidebarTags' => fn () => Tag::query()
+                ->select('id', 'name', 'slug')
+                ->withCount('threads')
+                ->orderByDesc('threads_count')
+                ->orderBy('name')
+                ->limit(15)
+                ->get(),
             'adminPendingReportsCount' => fn () => $request->user()?->isStaff()
                 ? CommentReport::count() + ThreadReport::count()
                 : 0,

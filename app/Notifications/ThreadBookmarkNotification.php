@@ -2,8 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Channels\SafeBroadcastChannel;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
 class ThreadBookmarkNotification extends Notification
@@ -23,7 +24,7 @@ class ThreadBookmarkNotification extends Notification
 
     public function via($notifiable): array
     {
-        return ['database'];
+        return ['database', SafeBroadcastChannel::class];
     }
 
     public function toDatabase($notifiable): array
@@ -32,7 +33,15 @@ class ThreadBookmarkNotification extends Notification
             'thread_slug' => $this->threadSlug,
             'thread_title' => $this->threadTitle,
             'bookmarker_name' => $this->bookmarkerName,
-            'message' => "{$this->bookmarkerName} menandai thread Anda \"{$this->threadTitle}\".",
+            'message' => "{$this->bookmarkerName} menandai utas Anda \"{$this->threadTitle}\".",
         ];
+    }
+
+    public function toBroadcast($notifiable): BroadcastMessage
+    {
+        return (new BroadcastMessage([
+            ...$this->toDatabase($notifiable),
+            'created_at' => now()->toIso8601String(),
+        ]))->onConnection('sync');
     }
 }

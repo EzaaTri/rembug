@@ -36,7 +36,7 @@ export default function Create({ tags }: Props) {
     tags: [] as string[],
   });
 
-  // Load draft from localStorage on mount
+  // Muat draf dari localStorage saat halaman dibuka
   useEffect(() => {
     const draft = localStorage.getItem('thread_draft_create');
     if (draft) {
@@ -54,7 +54,7 @@ export default function Create({ tags }: Props) {
     }
   }, []);
 
-  // Auto-save to localStorage with debounce
+  // Simpan otomatis ke localStorage dengan debounce
   useEffect(() => {
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current);
@@ -108,7 +108,7 @@ export default function Create({ tags }: Props) {
     const files = Array.from(e.target.files || [] );
     if (files.length === 0) return;
 
-    // Validate size < 2MB each
+    // Validasi ukuran maksimal 2MB per gambar
     const validFiles: File[] = [];
     for (const file of files) {
       if (file.size > 2 * 1024 * 1024) {

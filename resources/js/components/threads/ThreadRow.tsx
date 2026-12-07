@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
-import { Lock, MessageSquare, Pin } from 'lucide-react';
+import { CheckCircle2, Lock, MessageSquare, Pin } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { useInitials } from '@/hooks/use-initials';
 import { ThreadActions } from './ThreadActions';
@@ -11,6 +12,7 @@ type Thread = {
   slug: string;
   is_pinned: boolean;
   is_locked: boolean;
+  best_comment_id?: string | null;
   image_url: string | null;
   images?: { id: string; image_url: string }[];
   comments_count: number;
@@ -47,21 +49,76 @@ function toneIndex(id: string, length: number): number {
   return hash % length;
 }
 
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_match, dec) => {
+      const code = Number(dec);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _match;
+    })
+    .replace(/&#x([0-9a-fA-F]+);/g, (_match, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _match;
+    })
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&amp;/gi, '&');
+}
+
+function htmlToPlainText(html: string): string {
+  return decodeHtmlEntities(html.replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function renderPreviewBody(text: string, query?: string | null) {
+  if (query?.trim()) {
+    return renderHighlightedText(text, query);
+  }
+
+  const parts = text.split(/((?:^|\s)@[a-zA-Z0-9_.-]{2,30})/g);
+  return parts.map((part, idx) => {
+    const match = part.match(/^(\s*)(@[a-zA-Z0-9_.-]{2,30})$/);
+    if (match) {
+      return (
+        <span key={idx}>
+          {match[1]}
+          <span className="text-primary font-medium">{match[2]}</span>
+        </span>
+      );
+    }
+    return part;
+  });
+}
+
+function renderHighlightedText(text: string, query?: string | null) {
+  const trimmed = query?.trim();
+  if (!trimmed) return text;
+
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  const parts = text.split(regex);
+
+  return parts.map((part, index) =>
+    index % 2 === 1 ? (
+      <mark key={index} className="bg-yellow-200 dark:bg-yellow-800 text-foreground rounded-sm px-0.5">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function ThreadRow({ thread, searchQuery }: Props) {
   const getInitials = useInitials();
   const initials = getInitials(thread.user.name);
   const activity = timeAgo(thread.last_activity_at);
   const author = thread.user.username ?? thread.user.name;
   const avatarTone = AVATAR_TONES[toneIndex(thread.user.id, AVATAR_TONES.length)];
-
-  const highlightText = (text: string, query?: string | null) => {
-    if (!query || !query.trim()) return text;
-    const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-    return text.replace(regex, '<mark class="bg-yellow-200 dark:bg-yellow-800 text-foreground rounded-sm px-0.5">$1</mark>');
-  };
-
-  const highlightedTitle = highlightText(thread.title, searchQuery);
-  const highlightedBody = highlightText(thread.body, searchQuery);
+  const plainBody = htmlToPlainText(thread.body);
 
   return (
     <li>
@@ -73,21 +130,27 @@ export function ThreadRow({ thread, searchQuery }: Props) {
       >
         {/* Header: avatar, title, meta */}
         <Link href={`/threads/${thread.slug}`} className="flex min-w-0 flex-1 items-start gap-3.5 sm:items-center">
-          <span
-            aria-hidden
-            className={cn(
-              'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ring-1 ring-inset ring-black/5 dark:ring-white/10 sm:mt-0',
-              avatarTone,
-            )}
-          >
-            {initials}
-          </span>
+          {thread.user.avatar ? (
+            <Avatar className="mt-0.5 size-9 shrink-0 ring-1 ring-inset ring-black/5 dark:ring-white/10 sm:mt-0">
+              <AvatarImage src={thread.user.avatar} alt={thread.user.name} className="object-cover" />
+              <AvatarFallback className={cn('text-xs font-semibold', avatarTone)}>{initials}</AvatarFallback>
+            </Avatar>
+          ) : (
+            <span
+              aria-hidden
+              className={cn(
+                'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ring-1 ring-inset ring-black/5 dark:ring-white/10 sm:mt-0',
+                avatarTone,
+              )}
+            >
+              {initials}
+            </span>
+          )}
 
           <div className="min-w-0 flex-1">
-            <h2 
-              className="line-clamp-2 break-words text-[15px] leading-snug font-medium text-foreground group-hover:underline underline-offset-4"
-              dangerouslySetInnerHTML={{ __html: highlightedTitle }}
-            />
+            <h2 className="line-clamp-2 break-words text-[15px] leading-snug font-medium text-foreground group-hover:underline underline-offset-4">
+              {renderHighlightedText(thread.title, searchQuery)}
+            </h2>
 
             <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
               {thread.is_pinned && (
@@ -102,8 +165,14 @@ export function ThreadRow({ thread, searchQuery }: Props) {
                   Dikunci
                 </span>
               )}
+              {thread.best_comment_id && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="size-3" aria-hidden />
+                  Terpecahkan
+                </span>
+              )}
 
-              {(thread.is_pinned || thread.is_locked) && <span aria-hidden>·</span>}
+              {(thread.is_pinned || thread.is_locked || Boolean(thread.best_comment_id)) && <span aria-hidden>·</span>}
               <span className="truncate font-medium text-foreground/75">
                 {author}
               </span>
@@ -125,10 +194,9 @@ export function ThreadRow({ thread, searchQuery }: Props) {
 
         {/* Body preview */}
         <Link href={`/threads/${thread.slug}`} className="mt-2.5 mb-3 min-w-0">
-          <p
-            className="line-clamp-3 break-words text-sm text-muted-foreground leading-relaxed"
-            dangerouslySetInnerHTML={{ __html: highlightedBody }}
-          />
+          <p className="line-clamp-3 break-words text-sm text-muted-foreground leading-relaxed">
+            {renderPreviewBody(plainBody, searchQuery)}
+          </p>
         </Link>
 
         {/* Image / Gallery */}

@@ -35,9 +35,18 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
         form.clearErrors();
     };
 
+    const passwordTooShort = form.data.password.length > 0 && form.data.password.length < 8;
+    const passwordsMismatch =
+        form.data.password_confirmation.length > 0 && form.data.password !== form.data.password_confirmation;
+    const passwordsMatch =
+        form.data.password.length > 0 &&
+        form.data.password_confirmation.length > 0 &&
+        form.data.password === form.data.password_confirmation;
+    const canSubmitUpdate = !form.processing && form.data.password.length >= 8 && passwordsMatch;
+
     const submitVerify: FormEventHandler = (e) => {
         e.preventDefault();
-        form.post(route('password.verify'), {
+        form.post('/settings/password/verify', {
             preserveScroll: true,
             onSuccess: () => {
                 form.clearErrors();
@@ -48,7 +57,8 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
 
     const submitUpdate: FormEventHandler = (e) => {
         e.preventDefault();
-        form.put(route('password.update'), {
+        if (!canSubmitUpdate) return;
+        form.put('/settings/password', {
             preserveScroll: true,
             onSuccess: () => {
                 onOpenChange(false);
@@ -153,6 +163,7 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
                                     {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                 </button>
                             </div>
+                            {passwordTooShort && <p className="text-destructive text-xs">Kata sandi minimal 8 karakter.</p>}
                             <InputError message={form.errors.password} />
                         </div>
 
@@ -166,7 +177,8 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
                                     onChange={(e) => form.setData('password_confirmation', e.target.value)}
                                     placeholder="Ulangi kata sandi baru"
                                     autoComplete="new-password"
-                                    className="pr-10"
+                                    aria-invalid={passwordsMismatch}
+                                    className={`pr-10 ${passwordsMismatch ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                                     required
                                 />
                                 <button
@@ -178,6 +190,8 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
                                     {showConfirm ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                 </button>
                             </div>
+                            {passwordsMismatch && <p className="text-destructive text-xs">Kata sandi tidak cocok.</p>}
+                            {passwordsMatch && <p className="text-xs text-emerald-600 dark:text-emerald-400">Kata sandi cocok.</p>}
                             <InputError message={form.errors.password_confirmation} />
                         </div>
 
@@ -193,7 +207,7 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
                             >
                                 Kembali
                             </Button>
-                            <Button type="submit" disabled={form.processing || !form.data.password || !form.data.password_confirmation}>
+                            <Button type="submit" disabled={!canSubmitUpdate}>
                                 {form.processing ? 'Menyimpan...' : 'Simpan Kata Sandi'}
                             </Button>
                         </div>

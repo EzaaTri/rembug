@@ -22,7 +22,7 @@ class AdminDashboardController extends Controller
         $now = CarbonImmutable::now();
         $sevenDaysAgo = $now->subDays(6)->startOfDay();
 
-        // Build 7-day activity series (DB-agnostic so it works on both PostgreSQL and SQLite)
+        // Susun data aktivitas 7 hari terakhir (kompatibel PostgreSQL dan SQLite)
         $threadsLast7d = Thread::where('created_at', '>=', $sevenDaysAgo)->get(['created_at']);
         $commentsLast7d = Comment::where('created_at', '>=', $sevenDaysAgo)->get(['created_at']);
 
@@ -46,7 +46,7 @@ class AdminDashboardController extends Controller
         }
 
         $recentCommentReports = CommentReport::with([
-            'user:id,name,username',
+            'user:id,name,username,avatar',
             'comment:id,thread_id,user_id,body',
             'comment.thread:id,title,slug',
         ])
@@ -71,7 +71,7 @@ class AdminDashboardController extends Controller
             ]);
 
         $recentThreadReports = ThreadReport::with([
-            'user:id,name,username',
+            'user:id,name,username,avatar',
             'thread:id,title,slug',
         ])
             ->latest()

@@ -20,7 +20,7 @@ class ThreadBookmarkController extends Controller
 
         $thread->bookmarks()->create(['user_id' => $request->user()->id]);
 
-        // Notify thread owner
+        // Kirim notifikasi ke pemilik utas
         $threadOwner = $thread->user;
         if ($threadOwner && $threadOwner->id !== $request->user()->id) {
             $threadOwner->notify(new ThreadBookmarkNotification(
