@@ -13,7 +13,9 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->middleware('throttle:20,1')->name('profile.update');
 
-    // Email update with OTP verification
+    // Email update with two-step OTP verification (old email -> new email)
+    Route::post('settings/email/send-old-otp', [EmailUpdateController::class, 'sendOldEmailOtp'])->middleware('throttle:5,1')->name('email.send-old-otp');
+    Route::post('settings/email/verify-old', [EmailUpdateController::class, 'verifyOldEmailOtp'])->middleware('throttle:10,1')->name('email.verify-old');
     Route::post('settings/email/send-otp', [EmailUpdateController::class, 'sendOtp'])->middleware('throttle:5,1')->name('email.send-otp');
     Route::post('settings/email/verify', [EmailUpdateController::class, 'verifyOtp'])->middleware('throttle:10,1')->name('email.verify');
 

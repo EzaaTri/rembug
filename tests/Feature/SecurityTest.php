@@ -57,3 +57,48 @@ test('unknown web pages render custom inertia 404 error page', function () {
     $response->assertStatus(404);
     expect($response->getContent())->toContain('&quot;component&quot;:&quot;error&quot;');
 });
+
+test('deleting a user as superadmin sends notification email to deleted user', function () {
+    \Illuminate\Support\Facades\Mail::fake();
+
+    $superadmin = User::factory()->create(['role' => User::ROLE_SUPERADMIN]);
+    $target = User::factory()->create(['email' => 'deleted@example.com']);
+
+    $this->actingAs($superadmin)
+        ->delete(route('admin.users.destroy', $target))
+        ->assertRedirect();
+
+    expect($target->fresh())->toBeNull();
+    \Illuminate\Support\Facades\Mail::assertQueued(\App\Mail\AccountDeletedByAdmin::class, function ($mail) {
+        return $mail->hasTo('deleted@example.com');
+    });
+});
+
+test('registration rejects passwords without both letters and numbers', function () {
+    $this->post('/register', [
+        'name' => 'Test User',
+        'email' => 'weakpass@gmail.com',
+        'password' => 'onlyletters',
+        'password_confirmation' => 'onlyletters',
+    ])->assertSessionHasErrors('password');
+
+    $this->post('/register', [
+        'name' => 'Test User',
+        'email' => 'weakpass2@gmail.com',
+        'password' => '12345678',
+        'password_confirmation' => '12345678',
+    ])->assertSessionHasErrors('password');
+});
+
+test('login with remember me sets remember token on user', function () {
+    $user = User::factory()->create(['remember_token' => null]);
+
+    $response = $this->post('/login', [
+        'email' => $user->email,
+        'password' => 'password',
+        'remember' => true,
+    ]);
+
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh()->remember_token)->not->toBeNull();
+});

@@ -126,16 +126,18 @@ export default function AdminReports({ reports, threadReports }: ReportsProps) {
                                                 <Check className="mr-1.5 size-3.5" />
                                                 Abaikan
                                             </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => setTargetThreadDelete(report)}
-                                                className="text-destructive border-border hover:bg-destructive/10 hover:text-destructive"
-                                            >
-                                                <Trash2 className="mr-1.5 size-3.5" />
-                                                Hapus Utas
-                                            </Button>
+                                            {report.thread && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => setTargetThreadDelete(report)}
+                                                    className="text-destructive border-border hover:bg-destructive/10 hover:text-destructive"
+                                                >
+                                                    <Trash2 className="mr-1.5 size-3.5" />
+                                                    Hapus Utas
+                                                </Button>
+                                            )}
                                         </div>
                                     </div>
 
@@ -213,16 +215,18 @@ export default function AdminReports({ reports, threadReports }: ReportsProps) {
                                                 <Check className="mr-1.5 size-3.5" />
                                                 Abaikan
                                             </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => setTargetDelete(report)}
-                                                className="text-destructive border-border hover:bg-destructive/10 hover:text-destructive"
-                                            >
-                                                <Trash2 className="mr-1.5 size-3.5" />
-                                                Hapus Komentar
-                                            </Button>
+                                            {report.comment && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => setTargetDelete(report)}
+                                                    className="text-destructive border-border hover:bg-destructive/10 hover:text-destructive"
+                                                >
+                                                    <Trash2 className="mr-1.5 size-3.5" />
+                                                    Hapus Komentar
+                                                </Button>
+                                            )}
                                         </div>
                                     </div>
 

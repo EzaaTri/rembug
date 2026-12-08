@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, ChevronRight, Flag, MoreVertical, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronRight, Flag, MoreVertical, ThumbsUp } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +41,7 @@ type Props = {
   comments: Comment[];
   depth?: number;
   threadSlug: string;
+  isLocked?: boolean;
   bestCommentId?: string | null;
   canMarkBestAnswer?: boolean;
   onToggleBestAnswer?: (commentId: string) => void;
@@ -108,6 +109,7 @@ export function CommentTree({
   comments: initialComments,
   depth = 0,
   threadSlug,
+  isLocked = false,
   bestCommentId = null,
   canMarkBestAnswer = false,
   onToggleBestAnswer,
@@ -304,7 +306,7 @@ export function CommentTree({
   };
 
   const hasReplies = (comment: Comment) => comment.replies.length > 0;
-  const showReplyButton = auth?.user && depth < 3;
+  const showReplyButton = Boolean(auth?.user) && !isLocked && depth < 3;
 
   const toneIndex = (id: string) => {
     let hash = 0;
@@ -417,10 +419,6 @@ export function CommentTree({
                       <span>{comment.likes_count}</span>
                     </button>
 
-                    <button className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs transition-colors">
-                      <ThumbsDown className="size-3.5" />
-                    </button>
-
                     {showReplyButton && (
                       <button
                         onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}
@@ -517,6 +515,7 @@ export function CommentTree({
                     comments={comment.replies}
                     depth={depth + 1}
                     threadSlug={threadSlug}
+                    isLocked={isLocked}
                     bestCommentId={bestCommentId}
                     canMarkBestAnswer={canMarkBestAnswer}
                     onToggleBestAnswer={onToggleBestAnswer}

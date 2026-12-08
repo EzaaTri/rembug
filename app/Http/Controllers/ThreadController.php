@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Events\BestAnswerUpdated;
 use App\Models\Comment;
+use App\Models\CommentReport;
 use App\Models\Thread;
 use App\Models\User;
 use App\Notifications\UserMentionedNotification;
+use App\Services\ImageOptimizer;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -172,16 +175,16 @@ class ThreadController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'images' => ['nullable', 'array', 'max:10'],
-            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'tags' => ['nullable', 'array'],
             'tags.*' => ['string', 'max:50'],
         ]);
 
         $imageUrl = null;
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('threads', 'public');
+            $path = ImageOptimizer::store($request->file('image'), 'threads', 1600, 82);
             $imageUrl = Storage::url($path);
         }
 
@@ -195,7 +198,7 @@ class ThreadController extends Controller
 
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $index => $file) {
-                $path = $file->store('threads', 'public');
+                $path = ImageOptimizer::store($file, 'threads', 1600, 82);
                 $url = Storage::url($path);
                 $thread->images()->create(['image_url' => $url]);
                 if ($index === 0 && !$thread->image_url) {
@@ -222,6 +225,7 @@ class ThreadController extends Controller
         }
 
         $this->notifyMentionedUsers($thread, $thread->body, '', $request->user());
+        Cache::forget('sidebar_tags');
 
         $thread->load([
             'user:id,name,username,avatar',
@@ -251,9 +255,9 @@ class ThreadController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string'],
-            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'images' => ['nullable', 'array', 'max:10'],
-            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
             'deleted_images' => ['nullable', 'array'],
             'deleted_images.*' => ['uuid'],
             'tags' => ['nullable', 'array'],
@@ -275,13 +279,13 @@ class ThreadController extends Controller
             if ($thread->image_url) {
                 Storage::disk('public')->delete(str_replace('/storage/', '', $thread->image_url));
             }
-            $path = $request->file('image')->store('threads', 'public');
+            $path = ImageOptimizer::store($request->file('image'), 'threads', 1600, 82);
             $imageUrl = Storage::url($path);
         }
 
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $file) {
-                $path = $file->store('threads', 'public');
+                $path = ImageOptimizer::store($file, 'threads', 1600, 82);
                 $url = Storage::url($path);
                 $thread->images()->create(['image_url' => $url]);
             }
@@ -320,6 +324,7 @@ class ThreadController extends Controller
         } else {
             $thread->tags()->sync([]);
         }
+        Cache::forget('sidebar_tags');
 
         return redirect()->route('threads.show', $thread);
     }
@@ -337,7 +342,13 @@ class ThreadController extends Controller
             Storage::disk('public')->delete(str_replace('/storage/', '', $img->image_url));
         }
 
+        $commentIds = $thread->comments()->pluck('id');
+        if ($commentIds->isNotEmpty()) {
+            CommentReport::whereIn('comment_id', $commentIds)->delete();
+        }
+        $thread->reports()->delete();
         $thread->delete();
+        Cache::forget('sidebar_tags');
 
         $previous = url()->previous();
         if (str_contains($previous, '/profile') || str_contains($previous, '/u/')) {
@@ -350,10 +361,10 @@ class ThreadController extends Controller
     public function uploadImage(Request $request)
     {
         $request->validate([
-            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:2048'],
+            'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:5120'],
         ]);
 
-        $path = $request->file('image')->store('threads/content', 'public');
+        $path = ImageOptimizer::store($request->file('image'), 'threads/content', 1600, 82);
         $url = Storage::url($path);
 
         return response()->json(['url' => $url]);

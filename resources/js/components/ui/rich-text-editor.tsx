@@ -18,9 +18,14 @@ type EditorMentionState = {
   from: number;
   to: number;
   query: string;
+  top: number;
+  left: number;
 };
 
-function getMentionFromEditor(editor: Editor): EditorMentionState | null {
+function getMentionFromEditor(
+  editor: Editor,
+  containerEl: HTMLDivElement | null,
+): EditorMentionState | null {
   const { selection } = editor.state;
   if (!selection.empty) return null;
 
@@ -32,11 +37,29 @@ function getMentionFromEditor(editor: Editor): EditorMentionState | null {
   const query = match[1];
   const to = selection.from;
   const from = to - query.length - 1;
-  return { from, to, query };
+
+  // Hitung posisi tepat di bawah karakter '@' relatif terhadap kontainer editor
+  let top = 40;
+  let left = 12;
+  if (containerEl) {
+    try {
+      const coords = editor.view.coordsAtPos(from);
+      const rect = containerEl.getBoundingClientRect();
+      const dropdownWidth = 256;
+      const maxLeft = Math.max(0, rect.width - dropdownWidth);
+      top = Math.max(0, coords.bottom - rect.top + 4);
+      left = Math.min(Math.max(0, coords.left - rect.left), maxLeft);
+    } catch {
+      // Gunakan posisi default jika koordinat belum tersedia
+    }
+  }
+
+  return { from, to, query, top, left };
 }
 
 export function RichTextEditor({ value, onChange, className = '', disabled = false }: Props) {
   const isSyncing = useRef(false);
+  const editorContainerRef = useRef<HTMLDivElement>(null);
   const [isBold, setIsBold] = useState(false);
   const [isItalic, setIsItalic] = useState(false);
   const [mention, setMention] = useState<EditorMentionState | null>(null);
@@ -117,12 +140,12 @@ export function RichTextEditor({ value, onChange, className = '', disabled = fal
       }
       setIsBold(ed.isActive('bold'));
       setIsItalic(ed.isActive('italic'));
-      setMention(getMentionFromEditor(ed));
+      setMention(getMentionFromEditor(ed, editorContainerRef.current));
     },
     onSelectionUpdate: ({ editor: ed }: { editor: Editor }) => {
       setIsBold(ed.isActive('bold'));
       setIsItalic(ed.isActive('italic'));
-      setMention(getMentionFromEditor(ed));
+      setMention(getMentionFromEditor(ed, editorContainerRef.current));
     },
     onBlur: () => {
       setTimeout(() => setMention(null), 150);
@@ -191,7 +214,7 @@ export function RichTextEditor({ value, onChange, className = '', disabled = fal
           </span>
         </div>
       )}
-      <div className="relative">
+      <div ref={editorContainerRef} className="relative">
         <div className={editorClass}>
           <EditorContent editor={editor} />
         </div>
@@ -202,6 +225,8 @@ export function RichTextEditor({ value, onChange, className = '', disabled = fal
             selectedIndex={selectedIndex}
             onSelect={handleSelectMention}
             onHover={setSelectedIndex}
+            className="mt-0"
+            style={{ top: mention.top, left: mention.left }}
           />
         )}
       </div>

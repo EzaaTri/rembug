@@ -213,6 +213,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
                     alt=""
                     className="h-full w-full object-cover transition-opacity hover:opacity-95"
                     loading="lazy"
+                    decoding="async"
                   />
                 </div>
               ) : thread.images.length === 2 ? (
@@ -224,6 +225,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
                         alt=""
                         className="h-full w-full object-cover transition-opacity hover:opacity-95"
                         loading="lazy"
+                    decoding="async"
                       />
                     </div>
                   ))}
@@ -237,6 +239,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
                         alt=""
                         className="h-full w-full object-cover transition-opacity hover:opacity-95"
                         loading="lazy"
+                    decoding="async"
                       />
                     </div>
                   ))}
@@ -250,6 +253,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
                         alt=""
                         className="h-full w-full object-cover transition-opacity hover:opacity-95"
                         loading="lazy"
+                    decoding="async"
                       />
                       {idx === 3 && thread.images!.length > 4 && (
                         <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-base font-bold text-white backdrop-blur-xs">
@@ -274,6 +278,7 @@ export function ThreadRow({ thread, searchQuery }: Props) {
                   alt=""
                   className="h-full w-full object-cover transition-opacity hover:opacity-95"
                   loading="lazy"
+                    decoding="async"
                 />
               </div>
             </Link>
@@ -284,7 +289,8 @@ export function ThreadRow({ thread, searchQuery }: Props) {
         <div className="mt-auto flex items-center justify-between gap-3 pt-3 border-t border-border/50">
           <Link
             href={`/threads/${thread.slug}`}
-            className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground/70 hover:text-foreground"
+            aria-label={`${thread.comments_count} komentar`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium tabular-nums text-muted-foreground hover:text-foreground"
           >
             <MessageSquare className="size-3.5" aria-hidden />
             <span>{thread.comments_count}</span>

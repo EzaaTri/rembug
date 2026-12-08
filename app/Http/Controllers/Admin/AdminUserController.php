@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\AccountDeletedByAdmin;
 use App\Models\AdminActivityLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -157,17 +160,28 @@ class AdminUserController extends Controller
 
         $name = $user->name;
         $username = $user->username;
+        $email = $user->email;
         $id = (string) $user->id;
+        $actor = $request->user();
         $user->delete();
 
+        // Kirim email pemberitahuan ke alamat email akun yang dihapus
+        if ($email) {
+            try {
+                Mail::to($email)->send(new AccountDeletedByAdmin($name, $username, $actor->name));
+            } catch (\Throwable $e) {
+                Log::warning('Gagal mengirim email penghapusan akun: '.$e->getMessage());
+            }
+        }
+
         AdminActivityLog::record(
-            $request->user(),
+            $actor,
             'user.delete',
             "Menghapus akun pengguna {$name} (@{$username}).",
             'User',
             $id,
         );
 
-        return back()->with('status', 'Akun pengguna berhasil dihapus.');
+        return back()->with('status', 'Akun pengguna berhasil dihapus dan email pemberitahuan telah dikirim.');
     }
 }

@@ -1,3 +1,4 @@
+import { type CSSProperties } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useInitials } from '@/hooks/use-initials';
 import { type MentionUser } from '@/hooks/use-user-mention-search';
@@ -10,6 +11,7 @@ type Props = {
     onSelect: (user: MentionUser) => void;
     onHover?: (index: number) => void;
     className?: string;
+    style?: CSSProperties;
 };
 
 export function MentionDropdown({
@@ -19,12 +21,14 @@ export function MentionDropdown({
     onSelect,
     onHover,
     className,
+    style,
 }: Props) {
     const getInitials = useInitials();
 
     return (
         <div
             role="listbox"
+            style={style}
             className={cn(
                 'absolute left-0 z-50 mt-1 w-64 max-w-full overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg',
                 className,
@@ -35,7 +39,7 @@ export function MentionDropdown({
             ) : users.length === 0 ? (
                 <div className="px-3 py-2 text-xs text-muted-foreground">Pengguna tidak ditemukan</div>
             ) : (
-                <ul className="max-h-56 overflow-y-auto py-1">
+                <ul className="custom-scrollbar max-h-56 overflow-y-auto py-1">
                     {users.map((user, index) => (
                         <li key={user.id} role="option" aria-selected={index === selectedIndex}>
                             <button

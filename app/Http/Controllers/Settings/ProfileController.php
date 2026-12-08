@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Services\ImageOptimizer;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class ProfileController extends Controller
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
             'pendingEmail' => $request->session()->get('pending_email'),
+            'oldEmailVerified' => (int) $request->session()->get('email_change_verified_until', 0) > now()->timestamp,
         ]);
     }
 
@@ -39,7 +41,7 @@ class ProfileController extends Controller
                 Storage::disk('public')->delete(substr($user->avatar, strlen('/storage/')));
             }
 
-            $path = $request->file('avatar')->store('avatars', 'public');
+            $path = ImageOptimizer::store($request->file('avatar'), 'avatars', 400, 82);
             $validated['avatar'] = '/storage/'.ltrim($path, '/');
         } else {
             unset($validated['avatar']);
@@ -50,7 +52,7 @@ class ProfileController extends Controller
                 Storage::disk('public')->delete(substr($user->banner, strlen('/storage/')));
             }
 
-            $path = $request->file('banner')->store('banners', 'public');
+            $path = ImageOptimizer::store($request->file('banner'), 'banners', 1600, 82);
             $validated['banner'] = '/storage/'.ltrim($path, '/');
         } elseif ($request->boolean('remove_banner')) {
             if ($user->banner && str_starts_with($user->banner, '/storage/')) {

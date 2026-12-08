@@ -181,7 +181,7 @@ export function NotificationDropdown() {
             )}
           </div>
 
-          <div className="max-h-96 overflow-y-auto">
+          <div className="custom-scrollbar max-h-96 overflow-y-auto">
             {loading ? (
               <div className="p-4 text-center text-muted-foreground text-sm">Memuat...</div>
             ) : notifications.length === 0 ? (

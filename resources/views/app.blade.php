@@ -24,13 +24,28 @@
             <meta name="twitter:title" content="{{ $seo['title'] ?? 'Rembug' }}">
             <meta name="twitter:description" content="{{ $seo['description'] ?? '' }}">
             <meta name="twitter:image" content="{{ $seo['image'] ?? asset('favicon.png') }}">
+        @else
+            <meta name="description" content="Rembug — Forum diskusi komunitas untuk bertanya, berbagi wawasan, dan menemukan solusi bersama.">
         @endif
 
         <link rel="icon" type="image/png" href="/favicon.png">
         <link rel="apple-touch-icon" href="/favicon.png">
 
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
+        <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+        <link
+            rel="preload"
+            as="style"
+            href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600&display=swap"
+        />
+        <link
+            href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600&display=swap"
+            rel="stylesheet"
+            media="print"
+            onload="this.media='all'"
+        />
+        <noscript>
+            <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600&display=swap" rel="stylesheet" />
+        </noscript>
 
         @routes
         @viteReactRefresh

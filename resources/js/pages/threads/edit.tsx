@@ -45,6 +45,7 @@ export default function Edit({ thread, tags }: Props) {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const autoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submittedRef = useRef(false);
 
   const { data, setData, post, processing, errors } = useForm({
     _method: 'PUT',
@@ -67,12 +68,17 @@ export default function Edit({ thread, tags }: Props) {
 
   // Simpan otomatis ke localStorage dengan debounce
   useEffect(() => {
+    if (submittedRef.current || processing) {
+      return;
+    }
+
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current);
     }
 
     setAutoSaveStatus('saving');
     autoSaveTimeoutRef.current = setTimeout(() => {
+      if (submittedRef.current) return;
       localStorage.setItem(
         `thread_draft_edit_${thread.slug}`,
         JSON.stringify({
@@ -90,14 +96,24 @@ export default function Edit({ thread, tags }: Props) {
         clearTimeout(autoSaveTimeoutRef.current);
       }
     };
-  }, [data, thread.slug]);
+  }, [data, thread.slug, processing]);
 
   const submit: FormEventHandler = (e) => {
     e.preventDefault();
+    if (autoSaveTimeoutRef.current) {
+      clearTimeout(autoSaveTimeoutRef.current);
+      autoSaveTimeoutRef.current = null;
+    }
+
     // Gunakan POST dengan _method PUT karena keterbatasan FormData di Laravel
     post(`/threads/${thread.slug}`, {
       forceFormData: true,
       onSuccess: () => {
+        submittedRef.current = true;
+        if (autoSaveTimeoutRef.current) {
+          clearTimeout(autoSaveTimeoutRef.current);
+          autoSaveTimeoutRef.current = null;
+        }
         localStorage.removeItem(`thread_draft_edit_${thread.slug}`);
         toast({
           title: 'Berhasil!',
@@ -122,10 +138,10 @@ export default function Edit({ thread, tags }: Props) {
 
     const validFiles: File[] = [];
     for (const file of files) {
-      if (file.size > 2 * 1024 * 1024) {
+      if (file.size > 5 * 1024 * 1024) {
         toast({
           title: 'Ukuran Terlalu Besar',
-          description: `File ${file.name} melebihi batas maksimal 2MB.`,
+          description: `File ${file.name} melebihi batas maksimal 5MB.`,
           variant: 'destructive',
         });
       } else {

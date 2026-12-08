@@ -131,19 +131,7 @@ class CommentController extends Controller
         }
 
         $thread = $comment->thread;
-        $commentId = (string) $comment->id;
-        $threadId = (string) $thread->id;
-
-        $comment->delete();
-
-        $thread->decrement('comments_count');
-        $thread->refresh();
-
-        try {
-            broadcast(new CommentDeleted($threadId, $commentId, max(0, (int) $thread->comments_count)));
-        } catch (BroadcastException $e) {
-            Log::warning('Broadcast hapus komentar gagal: '.$e->getMessage());
-        }
+        $comment->deleteCascade();
 
         return redirect()
             ->route('threads.show', $thread)

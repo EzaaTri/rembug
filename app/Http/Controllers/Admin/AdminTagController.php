@@ -7,6 +7,7 @@ use App\Models\AdminActivityLog;
 use App\Models\Tag;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -46,6 +47,7 @@ class AdminTagController extends Controller
             'name' => trim($validated['name']),
             'slug' => $slug,
         ]);
+        Cache::forget('sidebar_tags');
 
         AdminActivityLog::record(
             $request->user(),
@@ -80,6 +82,7 @@ class AdminTagController extends Controller
             'name' => trim($validated['name']),
             'slug' => $slug,
         ]);
+        Cache::forget('sidebar_tags');
 
         AdminActivityLog::record(
             $request->user(),
@@ -97,6 +100,7 @@ class AdminTagController extends Controller
         $name = $tag->name;
         $id = (string) $tag->id;
         $tag->delete();
+        Cache::forget('sidebar_tags');
 
         AdminActivityLog::record(
             $request->user(),

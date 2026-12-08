@@ -13,8 +13,8 @@ use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\UserProfileController;
 
 Route::get('/', [ThreadController::class, 'index'])->name('home');
-Route::get('/api/threads/search', [\App\Http\Controllers\ThreadController::class, 'apiSearch']);
-Route::get('/api/threads', [\App\Http\Controllers\ThreadController::class, 'apiIndex']);
+Route::get('/api/threads/search', [\App\Http\Controllers\ThreadController::class, 'apiSearch'])->middleware('throttle:60,1');
+Route::get('/api/threads', [\App\Http\Controllers\ThreadController::class, 'apiIndex'])->middleware('throttle:60,1');
 Route::get('/api/users/search', [UserProfileController::class, 'apiSearch'])->middleware('throttle:60,1')->name('api.users.search');
 
 Route::middleware(['auth'])->group(function () {

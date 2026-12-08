@@ -74,30 +74,57 @@ test('profile avatar, username, and bio can be updated', function () {
     expect($user->refresh()->banner)->toBeNull();
 });
 
-test('user can update email with otp verification', function () {
+test('user can update email with two-step otp verification', function () {
     Mail::fake();
     $user = User::factory()->create();
 
-    // Send OTP to new email
+    // Cannot send OTP to new email before verifying old email
     $this->actingAs($user)
         ->post('/settings/email/send-otp', [
-            'new_email' => 'newemail@example.com',
+            'new_email' => 'newemail@gmail.com',
+        ])
+        ->assertSessionHasErrors('new_email');
+
+    // Step 1: Send & verify OTP to old email
+    $this->actingAs($user)
+        ->post('/settings/email/send-old-otp')
+        ->assertSessionHasNoErrors();
+
+    $oldOtp = OtpCode::where('email', $user->email)->latest()->first();
+    expect($oldOtp)->not->toBeNull();
+
+    $this->actingAs($user)
+        ->post('/settings/email/verify-old', [
+            'old_code' => $oldOtp->code,
         ])
         ->assertSessionHasNoErrors();
 
-    $otp = OtpCode::where('email', 'newemail@example.com')->first();
-    expect($otp)->not->toBeNull();
+    // Non-gmail domain must be rejected
+    $this->actingAs($user)
+        ->post('/settings/email/send-otp', [
+            'new_email' => 'newemail@yahoo.com',
+        ])
+        ->assertSessionHasErrors('new_email');
 
-    // Verify OTP
+    // Step 2: Send & verify OTP to new gmail address
+    $this->actingAs($user)
+        ->post('/settings/email/send-otp', [
+            'new_email' => 'newemail@gmail.com',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $newOtp = OtpCode::where('email', 'newemail@gmail.com')->latest()->first();
+    expect($newOtp)->not->toBeNull();
+
     $this->actingAs($user)
         ->post('/settings/email/verify', [
-            'code' => $otp->code,
+            'code' => $newOtp->code,
         ])
         ->assertSessionHasNoErrors()
         ->assertRedirect('/profile');
 
     $user->refresh();
-    expect($user->email)->toBe('newemail@example.com');
+    expect($user->email)->toBe('newemail@gmail.com');
     expect($user->email_verified_at)->not->toBeNull();
 });
 

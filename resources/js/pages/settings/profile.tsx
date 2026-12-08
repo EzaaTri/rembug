@@ -28,7 +28,17 @@ type ProfileForm = {
     remove_banner: boolean;
 };
 
-export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mustVerifyEmail: boolean; status?: string; pendingEmail?: string | null }) {
+export default function Profile({
+    mustVerifyEmail,
+    status,
+    pendingEmail,
+    oldEmailVerified = false,
+}: {
+    mustVerifyEmail: boolean;
+    status?: string;
+    pendingEmail?: string | null;
+    oldEmailVerified?: boolean;
+}) {
     const { auth } = usePage<SharedData>().props;
     const { toast } = useToast();
     const getInitials = useInitials();
@@ -393,6 +403,7 @@ export default function Profile({ mustVerifyEmail, status, pendingEmail }: { mus
                 onOpenChange={setEmailDialogOpen}
                 currentEmail={auth.user.email}
                 pendingEmail={pendingEmail || null}
+                oldEmailVerified={oldEmailVerified}
             />
 
             <PasswordUpdateDialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen} />

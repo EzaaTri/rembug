@@ -36,12 +36,12 @@ test('registration creates a user with an auto-generated username', function () 
 
     $this->post('/register', [
         'name' => 'Siti Aminah',
-        'email' => 'siti@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'email' => 'siti@gmail.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
     ])->assertRedirect(route('register.verify-otp'));
 
-    $user = User::where('email', 'siti@example.com')->firstOrFail();
+    $user = User::where('email', 'siti@gmail.com')->firstOrFail();
 
     expect($user->username)->toStartWith('sitiaminah_')
         ->and(Str::isUuid($user->id))->toBeTrue();
@@ -53,12 +53,12 @@ test('registration accepts an explicit username', function () {
     $this->post('/register', [
         'name' => 'Rina Kartika',
         'username' => 'rina_k',
-        'email' => 'rina@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'email' => 'rina@gmail.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
     ])->assertRedirect(route('register.verify-otp'));
 
-    expect(User::where('email', 'rina@example.com')->firstOrFail()->username)->toBe('rina_k');
+    expect(User::where('email', 'rina@gmail.com')->firstOrFail()->username)->toBe('rina_k');
 });
 
 test('registration rejects a taken username but still works when it is omitted', function () {
@@ -68,19 +68,19 @@ test('registration rejects a taken username but still works when it is omitted',
     $this->post('/register', [
         'name' => 'Dewi',
         'username' => 'sudah_dipakai',
-        'email' => 'dewi@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'email' => 'dewi@gmail.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
     ])->assertSessionHasErrors('username');
 
     $this->post('/register', [
         'name' => 'Dewi',
-        'email' => 'dewi2@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
+        'email' => 'dewi2@gmail.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
     ])->assertSessionHasNoErrors();
 
-    expect(User::where('email', 'dewi2@example.com')->firstOrFail()->username)->toStartWith('dewi_');
+    expect(User::where('email', 'dewi2@gmail.com')->firstOrFail()->username)->toStartWith('dewi_');
 });
 
 test('public profile hides the likes and bookmarks tabs from visitors', function () {

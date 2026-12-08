@@ -1,6 +1,10 @@
 <?php
 
+use App\Mail\ContentDeletedByAdmin;
 use App\Models\AdminActivityLog;
+use App\Notifications\ContentDeletedByAdminNotification;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use App\Models\Comment;
 use App\Models\CommentReport;
 use App\Models\Tag;
@@ -217,4 +221,110 @@ test('admin can pin and lock threads, edit tags, delete comments, and ban regula
 
     // Activity logs recorded
     expect(AdminActivityLog::count())->toBeGreaterThanOrEqual(5);
+});
+
+test('deleting user thread or comment as admin or superadmin sends email and notification to owner', function () {
+    Mail::fake();
+    Notification::fake();
+
+    $admin = User::factory()->admin()->create();
+    $superadmin = User::factory()->superadmin()->create();
+    $member = User::factory()->create();
+
+    $thread1 = Thread::create([
+        'user_id' => $member->id,
+        'title' => 'Utas Melanggar Pedoman',
+        'slug' => 'utas-melanggar-pedoman',
+        'body' => '<p>Konten utas</p>',
+    ]);
+
+    $thread2 = Thread::create([
+        'user_id' => $member->id,
+        'title' => 'Utas Dengan Komentar',
+        'slug' => 'utas-dengan-komentar',
+        'body' => '<p>Konten utas kedua</p>',
+        'comments_count' => 1,
+    ]);
+
+    $comment = Comment::create([
+        'thread_id' => $thread2->id,
+        'user_id' => $member->id,
+        'body' => 'Komentar yang melanggar pedoman komunitas',
+    ]);
+
+    // Admin menghapus utas pengguna
+    $this->actingAs($admin)->delete("/admin/threads/{$thread1->slug}")->assertRedirect();
+
+    Mail::assertQueued(ContentDeletedByAdmin::class, function (ContentDeletedByAdmin $mail) use ($member) {
+        return $mail->hasTo($member->email)
+            && $mail->contentType === 'utas'
+            && $mail->threadTitle === 'Utas Melanggar Pedoman';
+    });
+
+    Notification::assertSentTo($member, ContentDeletedByAdminNotification::class, function (ContentDeletedByAdminNotification $n) {
+        return $n->contentType === 'utas'
+            && $n->threadTitle === 'Utas Melanggar Pedoman'
+            && $n->threadSlug === null;
+    });
+
+    // Superadmin menghapus komentar pengguna
+    $this->actingAs($superadmin)->delete("/admin/comments/{$comment->id}")->assertRedirect();
+
+    Mail::assertQueued(ContentDeletedByAdmin::class, function (ContentDeletedByAdmin $mail) use ($member) {
+        return $mail->hasTo($member->email)
+            && $mail->contentType === 'komentar'
+            && $mail->threadTitle === 'Utas Dengan Komentar';
+    });
+
+    Notification::assertSentTo($member, ContentDeletedByAdminNotification::class, function (ContentDeletedByAdminNotification $n) use ($thread2) {
+        return $n->contentType === 'komentar'
+            && $n->threadSlug === $thread2->slug;
+    });
+});
+
+test('deleting reported solution comment removes report, clears best_comment_id, and syncs comments_count', function () {
+    Mail::fake();
+    Notification::fake();
+
+    $admin = User::factory()->admin()->create();
+    $member = User::factory()->create();
+    $reporter = User::factory()->create();
+
+    $thread = Thread::create([
+        'user_id' => $member->id,
+        'title' => 'Utas Terpecahkan',
+        'slug' => 'utas-terpecahkan',
+        'body' => '<p>Pertanyaan</p>',
+    ]);
+
+    $comment = Comment::create([
+        'thread_id' => $thread->id,
+        'user_id' => $member->id,
+        'body' => 'Komentar solusi yang dilaporkan',
+    ]);
+
+    $reply = Comment::create([
+        'thread_id' => $thread->id,
+        'user_id' => $reporter->id,
+        'parent_id' => $comment->id,
+        'body' => 'Balasan di bawah solusi',
+    ]);
+
+    $thread->comments_count = 2;
+    $thread->best_comment_id = $comment->id;
+    $thread->save();
+
+    $report = CommentReport::create([
+        'comment_id' => $comment->id,
+        'user_id' => $reporter->id,
+        'reason' => 'Spam',
+    ]);
+
+    $this->actingAs($admin)->delete("/admin/reports/{$report->id}/comment")->assertRedirect();
+
+    expect(Comment::find($comment->id))->toBeNull();
+    expect(Comment::find($reply->id))->toBeNull();
+    expect(CommentReport::find($report->id))->toBeNull();
+    expect($thread->fresh()->best_comment_id)->toBeNull();
+    expect($thread->fresh()->comments_count)->toBe(0);
 });

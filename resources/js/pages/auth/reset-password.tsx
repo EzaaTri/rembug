@@ -28,11 +28,15 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
         password_confirmation: '',
     });
 
-    const passwordTooShort = data.password.length > 0 && data.password.length < 8;
+    const hasMinLength = data.password.length >= 8;
+    const hasLetter = /[a-zA-Z]/.test(data.password);
+    const hasNumber = /\d/.test(data.password);
+    const isPasswordValid = hasMinLength && hasLetter && hasNumber;
+    const passwordInvalid = data.password.length > 0 && !isPasswordValid;
     const passwordsMismatch = data.password_confirmation.length > 0 && data.password !== data.password_confirmation;
     const passwordsMatch =
         data.password.length > 0 && data.password_confirmation.length > 0 && data.password === data.password_confirmation;
-    const canSubmit = !processing && data.email.trim().length > 0 && data.password.length >= 8 && passwordsMatch;
+    const canSubmit = !processing && data.email.trim().length > 0 && isPasswordValid && passwordsMatch;
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -71,12 +75,17 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                             name="password"
                             autoComplete="new-password"
                             value={data.password}
-                            className="mt-1 block w-full"
+                            aria-invalid={passwordInvalid}
+                            className={`mt-1 block w-full ${passwordInvalid ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                             autoFocus
                             onChange={(e) => setData('password', e.target.value)}
-                            placeholder="Kata sandi baru"
+                            placeholder="Minimal 8 karakter (huruf & angka)"
                         />
-                        {passwordTooShort && <p className="text-destructive text-xs">Kata sandi minimal 8 karakter.</p>}
+                        {passwordInvalid && (
+                            <p className="text-destructive text-xs">
+                                Kata sandi minimal 8 karakter serta mengandung huruf dan angka.
+                            </p>
+                        )}
                         <InputError message={errors.password} />
                     </div>
 

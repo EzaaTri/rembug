@@ -35,14 +35,18 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
         form.clearErrors();
     };
 
-    const passwordTooShort = form.data.password.length > 0 && form.data.password.length < 8;
+    const hasMinLength = form.data.password.length >= 8;
+    const hasLetter = /[a-zA-Z]/.test(form.data.password);
+    const hasNumber = /\d/.test(form.data.password);
+    const isPasswordValid = hasMinLength && hasLetter && hasNumber;
+    const passwordInvalid = form.data.password.length > 0 && !isPasswordValid;
     const passwordsMismatch =
         form.data.password_confirmation.length > 0 && form.data.password !== form.data.password_confirmation;
     const passwordsMatch =
         form.data.password.length > 0 &&
         form.data.password_confirmation.length > 0 &&
         form.data.password === form.data.password_confirmation;
-    const canSubmitUpdate = !form.processing && form.data.password.length >= 8 && passwordsMatch;
+    const canSubmitUpdate = !form.processing && isPasswordValid && passwordsMatch;
 
     const submitVerify: FormEventHandler = (e) => {
         e.preventDefault();
@@ -148,9 +152,10 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
                                     type={showNew ? 'text' : 'password'}
                                     value={form.data.password}
                                     onChange={(e) => form.setData('password', e.target.value)}
-                                    placeholder="Minimal 8 karakter"
+                                    placeholder="Minimal 8 karakter (huruf & angka)"
                                     autoComplete="new-password"
-                                    className="pr-10"
+                                    aria-invalid={passwordInvalid}
+                                    className={`pr-10 ${passwordInvalid ? 'border-destructive focus-visible:ring-destructive' : ''}`}
                                     required
                                     autoFocus
                                 />
@@ -163,7 +168,11 @@ export function PasswordUpdateDialog({ open, onOpenChange }: PasswordUpdateDialo
                                     {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                 </button>
                             </div>
-                            {passwordTooShort && <p className="text-destructive text-xs">Kata sandi minimal 8 karakter.</p>}
+                            {passwordInvalid && (
+                                <p className="text-destructive text-xs">
+                                    Kata sandi minimal 8 karakter serta mengandung huruf dan angka.
+                                </p>
+                            )}
                             <InputError message={form.errors.password} />
                         </div>
 

@@ -300,6 +300,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                   alt=""
                   className="h-full w-full object-cover transition-opacity hover:opacity-95"
                   loading="lazy"
+                  decoding="async"
                 />
               </div>
             ) : thread.images.length === 2 ? (
@@ -319,6 +320,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                       alt=""
                       className="h-full w-full object-cover transition-opacity hover:opacity-95"
                       loading="lazy"
+                  decoding="async"
                     />
                   </div>
                 ))}
@@ -340,6 +342,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                       alt=""
                       className="h-full w-full object-cover transition-opacity hover:opacity-95"
                       loading="lazy"
+                  decoding="async"
                     />
                   </div>
                 ))}
@@ -361,6 +364,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
                       alt=""
                       className="h-full w-full object-cover transition-opacity hover:opacity-95"
                       loading="lazy"
+                  decoding="async"
                     />
                     {idx === 3 && thread.images!.length > 4 && (
                       <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-base font-bold text-white backdrop-blur-xs">
@@ -392,6 +396,7 @@ export function ThreadMeta({ thread, formatDate, relativeTime }: Props) {
               }}
               className="max-h-[380px] w-full cursor-zoom-in rounded-xl object-cover border border-border/50 transition-opacity hover:opacity-95"
               loading="lazy"
+                  decoding="async"
             />
             <ImageLightbox
               srcs={[thread.image_url]}

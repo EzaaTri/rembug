@@ -94,6 +94,7 @@ export function ThreadActions({ threadSlug, threadTitle, isLiked: initialIsLiked
         size="sm"
         onClick={toggleLike}
         disabled={liking}
+        aria-label={isLiked ? 'Batal sukai utas' : 'Sukai utas'}
         className={cn(
           'text-xs',
           isLiked ? 'text-destructive' : 'text-muted-foreground hover:text-destructive'
@@ -107,6 +108,7 @@ export function ThreadActions({ threadSlug, threadTitle, isLiked: initialIsLiked
         size="sm"
         onClick={toggleBookmark}
         disabled={bookmarking}
+        aria-label={isBookmarked ? 'Hapus dari tersimpan' : 'Simpan utas'}
         className="text-xs text-muted-foreground hover:text-foreground"
       >
         {isBookmarked ? <BookmarkFilled className="size-4 fill-current" /> : <Bookmark className="size-4" />}
@@ -115,6 +117,7 @@ export function ThreadActions({ threadSlug, threadTitle, isLiked: initialIsLiked
         variant="ghost"
         size="sm"
         onClick={() => setIsReportOpen(true)}
+        aria-label="Laporkan utas"
         className="text-xs text-muted-foreground hover:text-destructive"
         title="Laporkan"
       >

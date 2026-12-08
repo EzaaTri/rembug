@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ContentDeletedByAdmin;
 use App\Models\AdminActivityLog;
+use App\Models\CommentReport;
 use App\Models\Thread;
+use App\Notifications\ContentDeletedByAdminNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -73,10 +78,41 @@ class AdminThreadController extends Controller
     {
         $title = $thread->title;
         $id = (string) $thread->id;
+        $owner = $thread->user;
+        $actor = $request->user();
+
+        $commentIds = $thread->comments()->pluck('id');
+        if ($commentIds->isNotEmpty()) {
+            CommentReport::whereIn('comment_id', $commentIds)->delete();
+        }
+        $thread->reports()->delete();
         $thread->delete();
 
+        // Kirim notifikasi dan email ke pemilik utas jika dihapus oleh admin/superadmin lain
+        if ($owner && $owner->id !== $actor->id) {
+            $owner->notify(new ContentDeletedByAdminNotification(
+                'utas',
+                $title,
+                null,
+                $actor->name,
+            ));
+
+            if ($owner->email) {
+                try {
+                    Mail::to($owner->email)->send(new ContentDeletedByAdmin(
+                        $owner->name,
+                        'utas',
+                        $title,
+                        $actor->name,
+                    ));
+                } catch (\Throwable $e) {
+                    Log::warning('Gagal mengirim email penghapusan utas: '.$e->getMessage());
+                }
+            }
+        }
+
         AdminActivityLog::record(
-            $request->user(),
+            $actor,
             'thread.delete',
             "Menghapus utas \"{$title}\".",
             'Thread',

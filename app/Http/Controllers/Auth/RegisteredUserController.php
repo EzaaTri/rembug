@@ -35,7 +35,7 @@ class RegisteredUserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => ['nullable', 'string', 'regex:/^[a-z0-9_-]{3,30}$/', 'unique:users,username'],
-            'email' => 'required|string|lowercase|email|max:255',
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'regex:/^[^@\s]+@gmail\.com$/i'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
@@ -46,9 +46,12 @@ class RegisteredUserController extends Controller
             'email.lowercase' => 'Email harus menggunakan huruf kecil.',
             'email.email' => 'Format email tidak valid.',
             'email.max' => 'Email maksimal 255 karakter.',
+            'email.regex' => 'Domain email tidak didukung. Hanya email @gmail.com yang didukung.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'password.min' => 'Kata sandi minimal :min karakter.',
+            'password.letters' => 'Kata sandi harus mengandung minimal satu huruf.',
+            'password.numbers' => 'Kata sandi harus mengandung minimal satu angka.',
         ]);
 
         $existingUser = User::where('email', $request->email)->first();
@@ -56,7 +59,7 @@ class RegisteredUserController extends Controller
         if ($existingUser) {
             if ($existingUser->email_verified_at !== null) {
                 return back()->withErrors([
-                    'email' => 'Email sudah terdaftar dan terverifikasi. Silakan masuk.',
+                    'email' => 'Email sudah terdaftar.',
                 ])->withInput();
             }
 

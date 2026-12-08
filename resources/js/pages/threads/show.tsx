@@ -1,8 +1,15 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Check, Share2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Check, Lock, Share2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import echo from '@/echo';
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { profileUrl } from '@/lib/profile-url';
 import { TableOfContents } from '@/components/ui/table-of-contents';
@@ -164,6 +171,7 @@ export default function Show({ thread, seo }: Props) {
   const [commentsCount, setCommentsCount] = useState<number>(thread.comments_count);
   const [likesCount, setLikesCount] = useState<number>(thread.likes_count ?? 0);
   const [bestCommentId, setBestCommentId] = useState<string | null>(thread.best_comment_id ?? null);
+  const [commentSort, setCommentSort] = useState<'newest' | 'oldest'>('newest');
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
 
@@ -250,7 +258,50 @@ export default function Show({ thread, seo }: Props) {
     }
   };
 
-  const topLevelComments = comments.filter((c) => !c.parent_id);
+  // Cek apakah komentar atau salah satu balasannya adalah solusi
+  const containsCommentId = (item: Thread['comments'][number], targetId: string): boolean => {
+    if (item.id === targetId) return true;
+    return (item.replies ?? []).some((reply) => containsCommentId(reply, targetId));
+  };
+
+  // Urutkan komentar: solusi selalu di paling atas, sisanya sesuai Terbaru/Terlama
+  const topLevelComments = useMemo(() => {
+    const sortRepliesWithBestFirst = (list: Thread['comments']): Thread['comments'] => {
+      return [...list]
+        .map((c) => ({
+          ...c,
+          replies: c.replies?.length ? sortRepliesWithBestFirst(c.replies) : [],
+        }))
+        .sort((a, b) => {
+          if (bestCommentId) {
+            const aHasBest = containsCommentId(a, bestCommentId);
+            const bHasBest = containsCommentId(b, bestCommentId);
+            if (aHasBest && !bHasBest) return -1;
+            if (!aHasBest && bHasBest) return 1;
+          }
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        });
+    };
+
+    const roots = comments
+      .filter((c) => !c.parent_id)
+      .map((c) => ({
+        ...c,
+        replies: c.replies?.length ? sortRepliesWithBestFirst(c.replies) : [],
+      }));
+
+    return roots.sort((a, b) => {
+      if (bestCommentId) {
+        const aHasBest = containsCommentId(a, bestCommentId);
+        const bHasBest = containsCommentId(b, bestCommentId);
+        if (aHasBest && !bHasBest) return -1;
+        if (!aHasBest && bHasBest) return 1;
+      }
+
+      const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      return commentSort === 'newest' ? -diff : diff;
+    });
+  }, [comments, bestCommentId, commentSort]);
 
   const handleCopyLink = async () => {
     try {
@@ -313,12 +364,36 @@ export default function Show({ thread, seo }: Props) {
             </div>
 
             <section className="mb-10">
-              <h2 className="mb-6 text-xl font-semibold">
-                {commentsCount} komentar
-              </h2>
+              <div className="mb-6 flex items-center justify-between gap-3">
+                <h2 className="text-xl font-semibold">
+                  {commentsCount} komentar
+                </h2>
+
+                {topLevelComments.length > 0 && (
+                  <Select
+                    value={commentSort}
+                    onValueChange={(value) => setCommentSort(value as 'newest' | 'oldest')}
+                  >
+                    <SelectTrigger className="h-8 w-auto min-w-[110px] text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                      <SelectItem value="newest">Terbaru</SelectItem>
+                      <SelectItem value="oldest">Terlama</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
 
               <div className="mb-8">
-                <CommentForm threadSlug={thread.slug} />
+                {thread.is_locked ? (
+                  <div className="border-border bg-muted/40 text-muted-foreground flex items-center gap-3 rounded-xl border px-4 py-3.5 text-sm">
+                    <Lock className="size-4 shrink-0" />
+                    <span>Utas ini dikunci sehingga kolom komentar ditutup.</span>
+                  </div>
+                ) : (
+                  <CommentForm threadSlug={thread.slug} />
+                )}
               </div>
 
               <div className="space-y-8">
@@ -338,13 +413,16 @@ export default function Show({ thread, seo }: Props) {
                       />
                     </svg>
                     <p className="mt-4 text-muted-foreground text-sm">
-                      Belum ada komentar. Jadilah yang pertama berkomentar!
+                      {thread.is_locked
+                        ? 'Belum ada komentar pada utas ini.'
+                        : 'Belum ada komentar. Jadilah yang pertama berkomentar!'}
                     </p>
                   </div>
                 ) : (
                   <CommentTree
                     comments={topLevelComments}
                     threadSlug={thread.slug}
+                    isLocked={thread.is_locked}
                     bestCommentId={bestCommentId}
                     canMarkBestAnswer={canMarkBestAnswer}
                     onToggleBestAnswer={handleToggleBestAnswer}
@@ -361,7 +439,7 @@ export default function Show({ thread, seo }: Props) {
               <h2 className="font-semibold text-base mb-3">Tentang Penulis</h2>
               <div className="flex items-center gap-3 mb-4">
                 {thread.user.avatar ? (
-                  <img src={thread.user.avatar} alt={thread.user.name} className="size-12 rounded-full object-cover" />
+                  <img src={thread.user.avatar} alt={thread.user.name} loading="lazy" decoding="async" className="size-12 rounded-full object-cover" />
                 ) : (
                   <div className="size-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold">
                     {thread.user.name.charAt(0)}

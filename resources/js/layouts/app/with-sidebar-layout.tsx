@@ -210,23 +210,10 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
       <div className="border-border/60 mt-auto border-t p-3 md:px-0 md:pt-3 md:pb-5">
         {auth?.user ? (
           <div className="flex items-center gap-2 rounded-lg px-2 py-1.5">
-            <Link
-              href="/profile"
-              onClick={onNavigate}
-              className="flex min-w-0 flex-1 items-center gap-2.5 hover:opacity-85 transition-opacity"
-            >
-              <Avatar className="size-8 shrink-0">
-                {userAvatar ? (
-                  <AvatarImage src={userAvatar} alt={userName} className="object-cover" />
-                ) : (
-                  <AvatarFallback className="text-xs font-medium">{userName.charAt(0)}</AvatarFallback>
-                )}
-              </Avatar>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-medium text-foreground">{userName}</p>
-                <p className="truncate text-[11px] text-muted-foreground">@{userHandle}</p>
-              </div>
-            </Link>
+            <div className="min-w-0 flex-1 select-none">
+              <p className="truncate text-xs font-medium text-foreground">{userName}</p>
+              <p className="truncate text-[11px] text-muted-foreground">@{userHandle}</p>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -296,14 +283,14 @@ export default function WithSidebarLayout({ children }: WithSidebarLayoutProps) 
                 <NotificationDropdown />
                 <Link
                   href="/profile"
+                  aria-label="Profil saya"
                   className="text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 rounded-md p-1 transition-colors sm:px-2 sm:py-1.5"
                 >
                   <Avatar className="size-8">
-                    {userAvatar ? (
-                      <AvatarImage src={userAvatar} alt={userName} className="object-cover" />
-                    ) : (
-                      <AvatarFallback>{userName.charAt(0)}</AvatarFallback>
-                    )}
+                    {userAvatar && <AvatarImage src={userAvatar} alt={userName} className="object-cover" />}
+                    <AvatarFallback className="bg-muted text-foreground text-xs font-semibold">
+                      {(userName || userHandle || 'U').trim().charAt(0).toUpperCase()}
+                    </AvatarFallback>
                   </Avatar>
                 </Link>
                 <Button asChild size="sm" className="shrink-0 gap-1 px-2.5 sm:px-3">

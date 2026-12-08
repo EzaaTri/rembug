@@ -98,7 +98,7 @@ export default function AdminDashboard({
         ...activitySeries.map((d) => Math.max(d.threads, d.comments)),
     );
     const activePoint = hoveredIndex !== null ? activitySeries[hoveredIndex] : null;
-    const avgCommentsPerThread = stats.threads > 0 ? (stats.comments / stats.threads).toFixed(1) : '0.0';
+    const avgCommentsPerThread = stats.threads > 0 ? Math.round(stats.comments / stats.threads) : 0;
     const maxTagCount = Math.max(1, ...topTags.map((t) => t.threads_count));
 
     return (

@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ContentDeletedByAdmin;
 use App\Models\AdminActivityLog;
 use App\Models\CommentReport;
 use App\Models\ThreadReport;
+use App\Notifications\ContentDeletedByAdminNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -63,14 +68,39 @@ class AdminReportController extends Controller
         if ($comment) {
             $commentId = (string) $comment->id;
             $thread = $comment->thread;
-            $comment->delete();
+            $owner = $comment->user;
+            $actor = $request->user();
+            $excerpt = Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags((string) $comment->body)) ?? ''), 160);
+            $threadTitle = $thread?->title ?? 'Utas';
+            $threadSlug = $thread?->slug;
 
-            if ($thread && $thread->comments_count > 0) {
-                $thread->decrement('comments_count');
+            $comment->deleteCascade();
+
+            if ($owner && $owner->id !== $actor->id) {
+                $owner->notify(new ContentDeletedByAdminNotification(
+                    'komentar',
+                    $threadTitle,
+                    $threadSlug,
+                    $actor->name,
+                ));
+
+                if ($owner->email) {
+                    try {
+                        Mail::to($owner->email)->send(new ContentDeletedByAdmin(
+                            $owner->name,
+                            'komentar',
+                            $threadTitle,
+                            $actor->name,
+                            $excerpt !== '' ? $excerpt : null,
+                        ));
+                    } catch (\Throwable $e) {
+                        Log::warning('Gagal mengirim email penghapusan komentar laporan: '.$e->getMessage());
+                    }
+                }
             }
 
             AdminActivityLog::record(
-                $request->user(),
+                $actor,
                 'report.delete_comment',
                 'Menghapus komentar yang dilaporkan.',
                 'Comment',
@@ -105,11 +135,40 @@ class AdminReportController extends Controller
         if ($report->thread) {
             $threadTitle = $report->thread->title;
             $threadId = (string) $report->thread->id;
+            $owner = $report->thread->user;
+            $actor = $request->user();
+
+            $commentIds = $report->thread->comments()->pluck('id');
+            if ($commentIds->isNotEmpty()) {
+                CommentReport::whereIn('comment_id', $commentIds)->delete();
+            }
             $report->thread->reports()->delete();
             $report->thread->delete();
 
+            if ($owner && $owner->id !== $actor->id) {
+                $owner->notify(new ContentDeletedByAdminNotification(
+                    'utas',
+                    $threadTitle,
+                    null,
+                    $actor->name,
+                ));
+
+                if ($owner->email) {
+                    try {
+                        Mail::to($owner->email)->send(new ContentDeletedByAdmin(
+                            $owner->name,
+                            'utas',
+                            $threadTitle,
+                            $actor->name,
+                        ));
+                    } catch (\Throwable $e) {
+                        Log::warning('Gagal mengirim email penghapusan utas laporan: '.$e->getMessage());
+                    }
+                }
+            }
+
             AdminActivityLog::record(
-                $request->user(),
+                $actor,
                 'report.delete_thread',
                 "Menghapus utas yang dilaporkan: \"{$threadTitle}\".",
                 'Thread',

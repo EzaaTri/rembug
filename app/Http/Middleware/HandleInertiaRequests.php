@@ -7,6 +7,7 @@ use App\Models\Tag;
 use App\Models\ThreadReport;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -53,13 +54,14 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'unreadNotificationsCount' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
-            'sidebarTags' => fn () => Tag::query()
+            // Cache 5 menit agar query tag sidebar tidak dijalankan ulang di setiap halaman
+            'sidebarTags' => fn () => Cache::remember('sidebar_tags', 300, fn () => Tag::query()
                 ->select('id', 'name', 'slug')
                 ->withCount('threads')
                 ->orderByDesc('threads_count')
                 ->orderBy('name')
                 ->limit(15)
-                ->get(),
+                ->get()),
             'adminPendingReportsCount' => fn () => $request->user()?->isStaff()
                 ? CommentReport::count() + ThreadReport::count()
                 : 0,

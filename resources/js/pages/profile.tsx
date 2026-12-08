@@ -140,8 +140,10 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
         });
     };
 
-    const initials = user.name
-        .split(' ')
+    const initials = (user.name || user.username || 'U')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
         .map((n: string) => n[0])
         .join('')
         .slice(0, 2)
@@ -161,6 +163,7 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                         <img
                             src={user.banner}
                             alt={`Banner profil ${user.name}`}
+                            decoding="async"
                             className="h-full w-full object-cover"
                         />
                     )}
@@ -176,11 +179,12 @@ export default function Profile({ user, is_owner, tab, counts, member_since, thr
                             )}
                             onClick={() => user.avatar && setLightbox({ src: user.avatar, alt: 'Foto profil ' + user.name })}
                         >
-                            {user.avatar ? (
+                            {user.avatar && (
                                 <AvatarImage src={user.avatar} alt={user.name} className="object-cover" />
-                            ) : (
-                                <AvatarFallback className="text-xl font-semibold">{initials}</AvatarFallback>
                             )}
+                            <AvatarFallback className="bg-muted text-foreground text-2xl font-semibold sm:text-3xl">
+                                {initials}
+                            </AvatarFallback>
                         </Avatar>
 
                         {lightbox && (

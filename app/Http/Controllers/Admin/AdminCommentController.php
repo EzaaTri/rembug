@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\ContentDeletedByAdmin;
 use App\Models\AdminActivityLog;
 use App\Models\Comment;
+use App\Notifications\ContentDeletedByAdminNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -43,17 +48,42 @@ class AdminCommentController extends Controller
     public function destroy(Request $request, Comment $comment): RedirectResponse
     {
         $thread = $comment->thread;
-        $author = $comment->user?->username ?? 'pengguna';
+        $owner = $comment->user;
+        $author = $owner?->username ?? 'pengguna';
         $id = (string) $comment->id;
+        $actor = $request->user();
+        $excerpt = Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags((string) $comment->body)) ?? ''), 160);
+        $threadTitle = $thread?->title ?? 'Utas';
+        $threadSlug = $thread?->slug;
 
-        $comment->delete();
+        $comment->deleteCascade();
 
-        if ($thread && $thread->comments_count > 0) {
-            $thread->decrement('comments_count');
+        // Kirim notifikasi dan email ke pemilik komentar jika dihapus oleh admin/superadmin lain
+        if ($owner && $owner->id !== $actor->id) {
+            $owner->notify(new ContentDeletedByAdminNotification(
+                'komentar',
+                $threadTitle,
+                $threadSlug,
+                $actor->name,
+            ));
+
+            if ($owner->email) {
+                try {
+                    Mail::to($owner->email)->send(new ContentDeletedByAdmin(
+                        $owner->name,
+                        'komentar',
+                        $threadTitle,
+                        $actor->name,
+                        $excerpt !== '' ? $excerpt : null,
+                    ));
+                } catch (\Throwable $e) {
+                    Log::warning('Gagal mengirim email penghapusan komentar: '.$e->getMessage());
+                }
+            }
         }
 
         AdminActivityLog::record(
-            $request->user(),
+            $actor,
             'comment.delete',
             "Menghapus komentar dari @{$author}.",
             'Comment',

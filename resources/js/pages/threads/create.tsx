@@ -1,4 +1,4 @@
-import { Head, useForm, Link } from '@inertiajs/react';
+import { Head, useForm, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +21,8 @@ type ImagePreview = {
 };
 
 export default function Create({ tags }: Props) {
+  const { auth } = usePage<{ auth?: { user?: { id: string } | null } }>().props;
+  const draftKey = `thread_draft_create_${auth?.user?.id ?? 'guest'}`;
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imagePreviews, setImagePreviews] = useState<ImagePreview[]>([]);
@@ -28,6 +30,8 @@ export default function Create({ tags }: Props) {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const autoSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submittedRef = useRef(false);
+  const hydratedRef = useRef(false);
 
   const { data, setData, post, processing, errors } = useForm({
     title: '',
@@ -36,9 +40,12 @@ export default function Create({ tags }: Props) {
     tags: [] as string[],
   });
 
-  // Muat draf dari localStorage saat halaman dibuka
+  // Muat draf milik pengguna dari localStorage saat halaman dibuka
   useEffect(() => {
-    const draft = localStorage.getItem('thread_draft_create');
+    // Bersihkan key draf lama yang tidak dipisah per akun
+    localStorage.removeItem('thread_draft_create');
+
+    const draft = localStorage.getItem(draftKey);
     if (draft) {
       try {
         const parsed = JSON.parse(draft);
@@ -52,18 +59,32 @@ export default function Create({ tags }: Props) {
         console.error('Failed to parse draft:', e);
       }
     }
-  }, []);
+    hydratedRef.current = true;
+  }, [draftKey]);
 
-  // Simpan otomatis ke localStorage dengan debounce
+  // Simpan otomatis ke localStorage dengan debounce (tidak jalan setelah submit berhasil)
   useEffect(() => {
+    if (!hydratedRef.current || submittedRef.current || processing) {
+      return;
+    }
+
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current);
     }
 
+    const plainBody = data.body.replace(/<[^>]*>/g, '').trim();
+    const isEmpty = !data.title.trim() && !plainBody && data.tags.length === 0;
+    if (isEmpty) {
+      localStorage.removeItem(draftKey);
+      setAutoSaveStatus('idle');
+      return;
+    }
+
     setAutoSaveStatus('saving');
     autoSaveTimeoutRef.current = setTimeout(() => {
+      if (submittedRef.current) return;
       localStorage.setItem(
-        'thread_draft_create',
+        draftKey,
         JSON.stringify({
           title: data.title,
           body: data.body,
@@ -79,13 +100,24 @@ export default function Create({ tags }: Props) {
         clearTimeout(autoSaveTimeoutRef.current);
       }
     };
-  }, [data]);
+  }, [data, draftKey, processing]);
 
   const submit: FormEventHandler = (e) => {
     e.preventDefault();
+    if (autoSaveTimeoutRef.current) {
+      clearTimeout(autoSaveTimeoutRef.current);
+      autoSaveTimeoutRef.current = null;
+    }
+
     post('/threads', {
       forceFormData: true,
       onSuccess: () => {
+        submittedRef.current = true;
+        if (autoSaveTimeoutRef.current) {
+          clearTimeout(autoSaveTimeoutRef.current);
+          autoSaveTimeoutRef.current = null;
+        }
+        localStorage.removeItem(draftKey);
         localStorage.removeItem('thread_draft_create');
         toast({
           title: 'Berhasil!',
@@ -108,13 +140,13 @@ export default function Create({ tags }: Props) {
     const files = Array.from(e.target.files || [] );
     if (files.length === 0) return;
 
-    // Validasi ukuran maksimal 2MB per gambar
+    // Validasi ukuran maksimal 5MB per gambar
     const validFiles: File[] = [];
     for (const file of files) {
-      if (file.size > 2 * 1024 * 1024) {
+      if (file.size > 5 * 1024 * 1024) {
         toast({
           title: 'Ukuran Terlalu Besar',
-          description: `File ${file.name} melebihi batas maksimal 2MB.`,
+          description: `File ${file.name} melebihi batas maksimal 5MB.`,
           variant: 'destructive',
         });
       } else {
