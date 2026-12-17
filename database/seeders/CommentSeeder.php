@@ -15,6 +15,10 @@ class CommentSeeder extends Seeder
      */
      public function run(): void
     {
+        if (Comment::count() > 0) {
+            return;
+        }
+
         $users = User::all();
 
         Thread::all()->each(function (Thread $thread) use ($users) {

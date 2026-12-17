@@ -27,8 +27,10 @@ if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
 fi
 
 if [ "${RUN_SEEDER:-false}" = "true" ]; then
-  echo "Running database seeders..."
-  php artisan db:seed --force
+  echo "Running database seeders in background..."
+  (
+    php artisan db:seed --force
+  ) &
 fi
 
 if [ "${QUEUE_CONNECTION:-sync}" = "database" ]; then
