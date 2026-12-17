@@ -26,3 +26,26 @@ test('registration rejects non-gmail domains', function () {
         'password_confirmation' => 'password123',
     ])->assertSessionHasErrors('email');
 });
+
+test('unverified user can re-register with same email and username', function () {
+    \Illuminate\Support\Facades\Mail::fake();
+
+    $this->post('/register', [
+        'name' => 'User Awal',
+        'username' => 'user_ulang',
+        'email' => 'ulang@gmail.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+    ])->assertRedirect(route('register.verify-otp', absolute: false));
+
+    $this->post('/register', [
+        'name' => 'User Baru',
+        'username' => 'user_ulang',
+        'email' => 'ulang@gmail.com',
+        'password' => 'password456',
+        'password_confirmation' => 'password456',
+    ])->assertRedirect(route('register.verify-otp', absolute: false));
+
+    expect(\App\Models\User::where('email', 'ulang@gmail.com')->count())->toBe(1);
+    expect(\App\Models\User::where('email', 'ulang@gmail.com')->value('name'))->toBe('User Baru');
+});

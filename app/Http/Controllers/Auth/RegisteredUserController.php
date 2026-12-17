@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -32,9 +33,22 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $normalizedEmail = strtolower(trim((string) $request->input('email', '')));
+        $existingUser = $normalizedEmail !== ''
+            ? User::where('email', $normalizedEmail)->first()
+            : null;
+        $ignoreUserId = ($existingUser && $existingUser->email_verified_at === null)
+            ? $existingUser->id
+            : null;
+
         $request->validate([
             'name' => 'required|string|max:255',
-            'username' => ['nullable', 'string', 'regex:/^[a-z0-9_-]{3,30}$/', 'unique:users,username'],
+            'username' => [
+                'nullable',
+                'string',
+                'regex:/^[a-z0-9_-]{3,30}$/',
+                Rule::unique('users', 'username')->ignore($ignoreUserId),
+            ],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'regex:/^[^@\s]+@gmail\.com$/i'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ], [
@@ -66,7 +80,9 @@ class RegisteredUserController extends Controller
             // User belum terverifikasi — perbarui data dan kirim ulang OTP
             $existingUser->update([
                 'name' => $request->name,
-                'username' => $request->username,
+                'username' => filled($request->username)
+                    ? $request->username
+                    : ($existingUser->username ?: User::generateUsername((string) $request->name)),
                 'password' => Hash::make($request->password),
             ]);
 
