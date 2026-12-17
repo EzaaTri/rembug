@@ -37,7 +37,8 @@
 | Layer | Teknologi |
 | :--- | :--- |
 | **Backend** | PHP 8.2+, Laravel 12, Inertia.js v2, Ziggy |
-| **Real-Time** | Laravel Reverb (WebSocket Server), Laravel Echo, Pusher JS |
+| **Real-Time** | Laravel Reverb (Lokal) / Pusher Channels (Produksi), Laravel Echo, Pusher JS |
+| **Email** | SMTP (Lokal) & Brevo HTTPS API Transport (`MAIL_MAILER=brevo`, Produksi) |
 | **Frontend** | React 19, TypeScript, Tailwind CSS v4, Radix UI, TipTap, Lucide Icons, Vite 6 |
 | **Database** | PostgreSQL (Production/Dev), SQLite In-Memory (Automated Testing) |
 | **Testing** | Pest PHP v3 (70+ Feature & Security Tests) |
@@ -67,7 +68,7 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Sesuaikan koneksi database (`DB_*`), email SMTP (`MAIL_*`), serta kredensial lokal Reverb di `.env`:
+Sesuaikan koneksi database (`DB_*`), pengaturan email (`MAIL_MAILER=smtp` untuk SMTP lokal atau `MAIL_MAILER=brevo` dan `BREVO_API_KEY` lewat HTTPS port 443 untuk produksi), serta kredensial lokal Reverb di `.env`:
 
 ```env
 BROADCAST_CONNECTION=reverb
